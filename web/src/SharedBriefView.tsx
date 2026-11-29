@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArchitectureDiagram } from './ArchitectureDiagram';
+import { NotFoundView } from './NotFoundView';
 
 interface BriefTopic {
   name: string;
@@ -252,32 +253,7 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
   }
 
   if (error || !brief) {
-    return (
-      <div className="container" style={{ padding: '80px 20px', maxWidth: '640px', margin: '0 auto', textAlign: 'center' }}>
-        <div className="ambient-glow" />
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '32px' }}>
-          <h2 style={{ marginBottom: '10px', color: 'var(--text-primary)' }}>Research Brief Unavailable</h2>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '20px', fontSize: '14px' }}>
-            {error || 'This research brief could not be found.'}
-          </p>
-          <a
-            href="/"
-            style={{
-              display: 'inline-block',
-              padding: '8px 16px',
-              borderRadius: '8px',
-              background: 'var(--accent-indigo)',
-              color: '#ffffff',
-              textDecoration: 'none',
-              fontSize: '13px',
-              fontWeight: 600,
-            }}
-          >
-            Back to TaskRebuild
-          </a>
-        </div>
-      </div>
-    );
+    return <NotFoundView />;
   }
 
   const { payload } = brief;
