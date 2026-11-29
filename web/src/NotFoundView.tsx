@@ -30,8 +30,8 @@ const DIGIT_0: Point[] = [
 
 const DIGITS: { id: string; path: Point[]; delayMs: number }[] = [
   { id: 'd1', path: DIGIT_4, delayMs: 0 },
-  { id: 'd2', path: DIGIT_0, delayMs: 420 },
-  { id: 'd3', path: DIGIT_4, delayMs: 920 },
+  { id: 'd2', path: DIGIT_0, delayMs: 900 },
+  { id: 'd3', path: DIGIT_4, delayMs: 1950 },
 ];
 
 const pathLengthApprox = (pts: Point[]): number => {
@@ -163,10 +163,10 @@ export const NotFoundView: React.FC = () => {
                               fill="none"
                               stroke="#38bdf8"
                               strokeWidth={1.5}
-                              style={{
+                                style={{
                                 transformOrigin: `${cx}px ${cy}px`,
-                                animation: 'tr-pulse-ring 1.6s ease-out infinite',
-                                animationDelay: `${(c + r) * 0.08}s`,
+                                animation: 'tr-pulse-ring 2.6s ease-out infinite',
+                                animationDelay: `${(c + r) * 0.14}s`,
                               }}
                             />
                           )}
@@ -195,7 +195,7 @@ export const NotFoundView: React.FC = () => {
                     strokeDasharray={len}
                     strokeDashoffset={isActive ? 0 : len}
                     style={{
-                      transition: `stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease`,
+                      transition: `stroke-dashoffset 1.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease`,
                     }}
                   />
 
@@ -211,7 +211,7 @@ export const NotFoundView: React.FC = () => {
                     strokeDasharray={len}
                     strokeDashoffset={isActive ? 0 : len}
                     style={{
-                      transition: `stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1)`,
+                      transition: `stroke-dashoffset 1.25s cubic-bezier(0.22, 1, 0.36, 1)`,
                     }}
                   />
                 </g>
