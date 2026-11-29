@@ -3,9 +3,17 @@ import mermaid from 'mermaid';
 
 interface ArchitectureDiagramProps {
   chartDefinition: string;
+  badgeText?: string;
+  hintText?: string;
+  showLegend?: boolean;
 }
 
-export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({ chartDefinition }) => {
+export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
+  chartDefinition,
+  badgeText = 'Knowledge Graph',
+  hintText = '',
+  showLegend = false,
+}) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [svgContent, setSvgContent] = useState<string>('');
   const [zoom, setZoom] = useState<number>(1);
@@ -70,8 +78,8 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({ chartD
     <div className="architecture-diagram-container">
       <div className="diagram-header">
         <div className="diagram-title-info">
-          <span className="diagram-badge">Interactive System Graph</span>
-          <span className="diagram-hint">Click any component to navigate directly to its GitHub source file</span>
+          <span className="diagram-badge">{badgeText}</span>
+          {hintText && <span className="diagram-hint">{hintText}</span>}
         </div>
         <div className="diagram-controls">
           <button className="diagram-btn" onClick={handleZoomOut} title="Zoom out" type="button">
@@ -111,13 +119,15 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({ chartD
         )}
       </div>
 
-      <div className="diagram-legend">
-        <div className="legend-item"><span className="legend-dot tone-blue" /> Browser Extension</div>
-        <div className="legend-item"><span className="legend-dot tone-amber" /> Backend FastAPI Routes</div>
-        <div className="legend-item"><span className="legend-dot tone-mint" /> Research Services</div>
-        <div className="legend-item"><span className="legend-dot tone-rose" /> AI & Database Persistence</div>
-        <div className="legend-item"><span className="legend-dot tone-indigo" /> User / Researcher</div>
-      </div>
+      {showLegend && (
+        <div className="diagram-legend">
+          <div className="legend-item"><span className="legend-dot tone-blue" /> Browser Extension</div>
+          <div className="legend-item"><span className="legend-dot tone-amber" /> Backend FastAPI Routes</div>
+          <div className="legend-item"><span className="legend-dot tone-mint" /> Research Services</div>
+          <div className="legend-item"><span className="legend-dot tone-rose" /> AI & Database Persistence</div>
+          <div className="legend-item"><span className="legend-dot tone-indigo" /> User / Researcher</div>
+        </div>
+      )}
     </div>
   );
 };
