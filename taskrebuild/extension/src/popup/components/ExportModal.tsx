@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createShareBrief, getShareBriefStatus, revokeShareBrief, getApiBaseUrl } from '../../lib/api';
 
 interface ExportModalProps {
   task: any;
@@ -15,8 +16,89 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   aiAnalysis,
   onClose,
 }) => {
-  const [format, setFormat] = useState<'markdown' | 'json' | 'obsidian'>('markdown');
+  const [format, setFormat] = useState<'markdown' | 'json' | 'obsidian' | 'share'>('markdown');
   const [copied, setCopied] = useState(false);
+
+  // Shareable Brief state
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareError, setShareError] = useState('');
+  const [shareData, setShareData] = useState<any>(null);
+  const [includeGraph, setIncludeGraph] = useState(true);
+  const [includeActivity, setIncludeActivity] = useState(false);
+  const [shareLinkCopied, setShareLinkCopied] = useState(false);
+
+  useEffect(() => {
+    if (format !== 'share' || !task?.id) return;
+    let cancelled = false;
+    const loadStatus = async () => {
+      setShareLoading(true);
+      setShareError('');
+      try {
+        const res = await getShareBriefStatus(task.id);
+        if (!cancelled) {
+          if (res?.is_active) {
+            setShareData(res);
+            if (typeof res.include_graph === 'boolean') setIncludeGraph(res.include_graph);
+            if (typeof res.include_activity === 'boolean') setIncludeActivity(res.include_activity);
+          } else {
+            setShareData(null);
+          }
+        }
+      } catch (e: any) {
+        if (!cancelled) setShareError(e?.message || 'Failed to check share status.');
+      } finally {
+        if (!cancelled) setShareLoading(false);
+      }
+    };
+    loadStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, [format, task?.id]);
+
+  const handlePublishShare = async () => {
+    if (!task?.id) return;
+    setShareLoading(true);
+    setShareError('');
+    try {
+      const res = await createShareBrief(task.id, {
+        include_graph: includeGraph,
+        include_activity: includeActivity,
+      });
+      setShareData(res);
+    } catch (e: any) {
+      setShareError(e?.message || 'Failed to publish research brief.');
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const handleRevokeShare = async () => {
+    if (!task?.id) return;
+    setShareLoading(true);
+    setShareError('');
+    try {
+      await revokeShareBrief(task.id);
+      setShareData(null);
+    } catch (e: any) {
+      setShareError(e?.message || 'Failed to revoke share link.');
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const getPublicShareUrl = () => {
+    if (!shareData?.share_token) return '';
+    return shareData.share_url || `${getApiBaseUrl()}/brief/${shareData.share_token}`;
+  };
+
+  const handleCopyShareUrl = async () => {
+    const url = getPublicShareUrl();
+    if (!url) return;
+    await navigator.clipboard.writeText(url);
+    setShareLinkCopied(true);
+    setTimeout(() => setShareLinkCopied(false), 2000);
+  };
 
   const generateMarkdown = (isObsidian = false) => {
     const createdDate = new Date(task.created_at || Date.now()).toISOString().split('T')[0];
@@ -220,11 +302,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         {/* Format Selector */}
-        <div style={{ padding: '10px 16px', background: 'var(--bg-subtle, #f8fafc)', borderBottom: '1px solid var(--border-subtle, #e2e8f0)', display: 'flex', gap: '8px' }}>
+        <div style={{ padding: '10px 16px', background: 'var(--bg-subtle, #f8fafc)', borderBottom: '1px solid var(--border-subtle, #e2e8f0)', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           {[
             { id: 'markdown', label: '📄 Markdown' },
             { id: 'obsidian', label: '🔮 Obsidian Note' },
             { id: 'json', label: '📦 JSON Data' },
+            { id: 'share', label: '🔗 Share Link' },
           ].map((item) => (
             <button
               key={item.id}
@@ -245,6 +328,177 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           ))}
         </div>
 
+        {format === 'share' ? (
+          <>
+            <div style={{ padding: '14px 16px', flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary, #475569)', lineHeight: 1.45 }}>
+                Publish a sanitized, read-only web snapshot of this task&apos;s research brief. Anyone with the link can view it without signing in.
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px', background: 'var(--bg-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-subtle, #e2e8f0)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={includeGraph}
+                    onChange={(e) => setIncludeGraph(e.target.checked)}
+                    disabled={shareLoading}
+                  />
+                  <span>Include Knowledge Graph diagram</span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={includeActivity}
+                    onChange={(e) => setIncludeActivity(e.target.checked)}
+                    disabled={shareLoading}
+                  />
+                  <span>Include Activity Timeline (off by default for privacy)</span>
+                </label>
+              </div>
+
+              {shareError && (
+                <p style={{ margin: 0, fontSize: '11px', color: '#ef4444' }}>{shareError}</p>
+              )}
+
+              {shareLoading ? (
+                <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted, #64748b)' }}>Syncing shareable brief...</p>
+              ) : shareData?.share_token ? (
+                <div style={{ padding: '12px', borderRadius: '6px', border: '1px solid var(--accent-indigo, #6366f1)', background: 'rgba(99, 102, 241, 0.06)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-indigo, #6366f1)' }}>
+                      ● Live Read-Only Link
+                    </span>
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted, #64748b)' }}>
+                      {shareData.view_count ?? 0} views
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    readOnly
+                    value={getPublicShareUrl()}
+                    onClick={(e) => (e.target as HTMLInputElement).select()}
+                    style={{
+                      width: '100%',
+                      fontSize: '11px',
+                      fontFamily: 'monospace',
+                      padding: '6px 8px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--border-color, #cbd5e1)',
+                      background: 'var(--bg-primary, #ffffff)',
+                      color: 'var(--text-primary, #0f172a)',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <button
+                      onClick={handleCopyShareUrl}
+                      style={{
+                        padding: '5px 10px',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        borderRadius: '4px',
+                        border: 'none',
+                        cursor: 'pointer',
+                        background: shareLinkCopied ? '#10b981' : 'var(--accent-indigo, #6366f1)',
+                        color: '#ffffff',
+                      }}
+                    >
+                      {shareLinkCopied ? '✓ Link Copied!' : 'Copy Link'}
+                    </button>
+                    <a
+                      href={getPublicShareUrl()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        padding: '5px 10px',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        borderRadius: '4px',
+                        border: '1px solid var(--border-color, #cbd5e1)',
+                        textDecoration: 'none',
+                        color: 'var(--text-primary, #0f172a)',
+                        background: 'var(--bg-primary, #ffffff)',
+                      }}
+                    >
+                      Open ↗
+                    </a>
+                    <button
+                      onClick={handlePublishShare}
+                      style={{
+                        padding: '5px 10px',
+                        fontSize: '11px',
+                        borderRadius: '4px',
+                        border: '1px solid var(--border-color, #cbd5e1)',
+                        cursor: 'pointer',
+                        background: 'transparent',
+                        color: 'var(--text-secondary, #475569)',
+                      }}
+                    >
+                      Refresh Snapshot
+                    </button>
+                    <button
+                      onClick={handleRevokeShare}
+                      style={{
+                        padding: '5px 10px',
+                        fontSize: '11px',
+                        borderRadius: '4px',
+                        border: '1px solid rgba(239, 68, 68, 0.4)',
+                        cursor: 'pointer',
+                        background: 'rgba(239, 68, 68, 0.08)',
+                        color: '#ef4444',
+                        marginLeft: 'auto',
+                      }}
+                    >
+                      Revoke Link
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={handlePublishShare}
+                  style={{
+                    padding: '8px 14px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    borderRadius: '6px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    background: 'var(--accent-indigo, #6366f1)',
+                    color: '#ffffff',
+                    alignSelf: 'flex-start',
+                  }}
+                >
+                  Publish Read-Only Link
+                </button>
+              )}
+            </div>
+
+            <div
+              style={{
+                padding: '12px 16px',
+                borderTop: '1px solid var(--border-color, #cbd5e1)',
+                display: 'flex',
+                justifyContent: 'flex-end',
+              }}
+            >
+              <button
+                onClick={onClose}
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '12px',
+                  background: 'transparent',
+                  border: '1px solid var(--border-color, #cbd5e1)',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  color: 'var(--text-secondary, #475569)',
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
         {/* Preview Code View */}
         <div style={{ padding: '12px 16px', flex: 1, overflowY: 'auto' }}>
           <textarea
@@ -322,6 +576,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             Download .{format === 'json' ? 'json' : 'md'}
           </button>
         </div>
+          </>
+        )}
       </div>
     </div>
   );

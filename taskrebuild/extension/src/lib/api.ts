@@ -194,3 +194,14 @@ export const saveResourceAsKnowledge = (taskId: string, resourceId: string, data
   content?: string;
   summary?: string;
 }) => fetchApi(`/api/tasks/${taskId}/knowledge/resources/${resourceId}/save-as-knowledge`, { method: 'POST', body: JSON.stringify(data) });
+
+export const createShareBrief = (
+  taskId: string,
+  options: { include_graph: boolean; include_activity: boolean; expires_in_days?: number | null }
+) => fetchApi(`/api/tasks/${taskId}/share`, { method: 'POST', body: JSON.stringify(options) });
+
+export const getShareBriefStatus = (taskId: string) =>
+  fetchApi(`/api/tasks/${taskId}/share`);
+
+export const revokeShareBrief = (taskId: string) =>
+  fetchApi(`/api/tasks/${taskId}/share`, { method: 'DELETE' });

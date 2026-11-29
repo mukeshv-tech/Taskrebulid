@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse
-from app.routes import health, auth, tasks, resources, activity, ai, graph, resume, monitoring, search, debug, metrics, clusters, knowledge
+from app.routes import health, auth, tasks, resources, activity, ai, graph, resume, monitoring, search, debug, metrics, clusters, knowledge, briefs
 from app.config import settings
 
 from contextlib import asynccontextmanager
@@ -83,6 +83,7 @@ app.include_router(monitoring.router)
 app.include_router(search.router)
 app.include_router(knowledge.router)
 app.include_router(knowledge.task_router)
+app.include_router(briefs.router)
 
 # Static Frontend Assets & Primary Root Web Page
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -97,3 +98,10 @@ if STATIC_DIR.exists():
         if index_file.exists():
             return FileResponse(index_file)
         return {"status": "ok", "message": "TaskRebuild API"}
+
+    @app.get("/brief/{share_token}", include_in_schema=False)
+    async def serve_shared_brief(share_token: str):
+        index_file = STATIC_DIR / "index.html"
+        if index_file.exists():
+            return FileResponse(index_file)
+        return {"status": "ok", "message": "Brief viewer unavailable"}

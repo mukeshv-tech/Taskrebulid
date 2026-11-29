@@ -1,0 +1,320 @@
+import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
+
+from app.services.graph_service import get_task_graph
+from app.supabase import get_supabase
+
+
+def _parse_iso_dt(value: Optional[str]) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        normalized = value.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
+def _verify_task_owner(supabase: Any, task_id: str, user_id: str) -> Dict[str, Any]:
+    task_res = supabase.table("tasks").select("*").eq("id", task_id).execute()
+    if not task_res.data or str(task_res.data[0].get("user_id")) != str(user_id):
+        raise ValueError("Not authorized or task not found")
+    return task_res.data[0]
+
+
+def build_sanitized_brief_payload(
+    user_id: str,
+    task_id: str,
+    include_graph: bool = True,
+    include_activity: bool = False,
+) -> Dict[str, Any]:
+    """Assemble a sanitized, PII-free snapshot of a task's research brief."""
+    supabase = get_supabase()
+    task = _verify_task_owner(supabase, task_id, user_id)
+
+    # 1. Resources (only public-safe fields: title, url)
+    res_resp = (
+        supabase.table("task_resources")
+        .select("id, title, url, created_at")
+        .eq("task_id", task_id)
+        .execute()
+    )
+    raw_resources = res_resp.data or []
+    resource_title_map = {
+        str(r.get("id")): (r.get("title") or r.get("url") or "Untitled Resource")
+        for r in raw_resources
+    }
+    resources: List[Dict[str, Any]] = [
+        {
+            "title": r.get("title") or "Untitled Resource",
+            "url": r.get("url") or "",
+        }
+        for r in raw_resources
+        if r.get("url")
+    ]
+
+    # 2. Latest AI Analysis
+    ai_resp = (
+        supabase.table("task_ai_analyses")
+        .select("result, created_at")
+        .eq("task_id", task_id)
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    ai_result: Dict[str, Any] = {}
+    if ai_resp.data and isinstance(ai_resp.data[0].get("result"), dict):
+        ai_result = ai_resp.data[0]["result"]
+
+    topics = []
+    for t in ai_result.get("topics") or []:
+        if isinstance(t, dict):
+            topics.append(
+                {
+                    "name": str(t.get("name") or ""),
+                    "confidence": t.get("confidence"),
+                }
+            )
+        else:
+            topics.append({"name": str(t), "confidence": None})
+
+    resource_analysis = []
+    for ra in ai_result.get("resource_analysis") or []:
+        if not isinstance(ra, dict):
+            continue
+        rid = str(ra.get("resource_id") or "")
+        resource_analysis.append(
+            {
+                "resource_name": resource_title_map.get(rid, rid or "Resource"),
+                "relevance": ra.get("relevance") or "Medium",
+                "reason": ra.get("reason") or "",
+            }
+        )
+
+    # 3. Optional Knowledge Graph (sanitized nodes & non-rejected edges)
+    graph_payload: Optional[Dict[str, Any]] = None
+    if include_graph:
+        raw_graph = get_task_graph(task_id, user_id)
+        raw_nodes = raw_graph.get("nodes") or []
+        raw_edges = [
+            e for e in (raw_graph.get("edges") or []) if not e.get("is_rejected")
+        ]
+        graph_payload = {
+            "nodes": [
+                {
+                    "id": str(n.get("id")),
+                    "label": n.get("label") or "",
+                    "node_type": n.get("node_type") or "concept",
+                    "description": n.get("description") or "",
+                }
+                for n in raw_nodes
+            ],
+            "edges": [
+                {
+                    "source": str(e.get("source_node_id")),
+                    "target": str(e.get("target_node_id")),
+                    "relationship_type": e.get("relationship_type") or "related_to",
+                }
+                for e in raw_edges
+            ],
+        }
+
+    # 4. Optional Activity Timeline (disabled by default for privacy)
+    activities: List[Dict[str, Any]] = []
+    if include_activity:
+        act_resp = (
+            supabase.table("task_activity")
+            .select("event_type, title, url, timestamp")
+            .eq("task_id", task_id)
+            .order("timestamp", desc=True)
+            .limit(30)
+            .execute()
+        )
+        for act in act_resp.data or []:
+            activities.append(
+                {
+                    "event_type": act.get("event_type") or "event",
+                    "title": act.get("title") or "",
+                    "url": act.get("url") or "",
+                    "timestamp": act.get("timestamp") or "",
+                }
+            )
+
+    return {
+        "task_name": task.get("name") or "Untitled Research Brief",
+        "task_created_at": task.get("created_at"),
+        "summary": ai_result.get("task_summary") or "",
+        "topics": [t for t in topics if t["name"]],
+        "resources": resources,
+        "resource_analysis": resource_analysis,
+        "suggested_next_steps": [
+            str(s) for s in (ai_result.get("suggested_next_steps") or []) if s
+        ],
+        "graph": graph_payload,
+        "activities": activities,
+    }
+
+
+def create_or_refresh_share(
+    user_id: str,
+    task_id: str,
+    include_graph: bool = True,
+    include_activity: bool = False,
+    expires_in_days: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a new active share link for a task or refresh its existing snapshot."""
+    supabase = get_supabase()
+    payload = build_sanitized_brief_payload(
+        user_id=user_id,
+        task_id=task_id,
+        include_graph=include_graph,
+        include_activity=include_activity,
+    )
+
+    now_dt = datetime.now(timezone.utc)
+    now_iso = now_dt.isoformat()
+    expires_at_iso = (
+        (now_dt + timedelta(days=expires_in_days)).isoformat()
+        if expires_in_days is not None and expires_in_days > 0
+        else None
+    )
+
+    existing_resp = (
+        supabase.table("shared_briefs")
+        .select("*")
+        .eq("task_id", task_id)
+        .eq("user_id", str(user_id))
+        .eq("is_active", True)
+        .limit(1)
+        .execute()
+    )
+
+    if existing_resp.data:
+        existing = existing_resp.data[0]
+        update_data = {
+            "title": payload["task_name"],
+            "payload": payload,
+            "include_graph": include_graph,
+            "include_activity": include_activity,
+            "updated_at": now_iso,
+            "expires_at": expires_at_iso,
+        }
+        upd_resp = (
+            supabase.table("shared_briefs")
+            .update(update_data)
+            .eq("id", existing["id"])
+            .execute()
+        )
+        row = upd_resp.data[0] if upd_resp.data else {**existing, **update_data}
+    else:
+        share_token = secrets.token_urlsafe(12)
+        insert_data = {
+            "user_id": str(user_id),
+            "task_id": task_id,
+            "share_token": share_token,
+            "title": payload["task_name"],
+            "payload": payload,
+            "include_graph": include_graph,
+            "include_activity": include_activity,
+            "is_active": True,
+            "view_count": 0,
+            "created_at": now_iso,
+            "updated_at": now_iso,
+            "expires_at": expires_at_iso,
+        }
+        ins_resp = supabase.table("shared_briefs").insert(insert_data).execute()
+        if not ins_resp.data:
+            raise RuntimeError("Failed to create shared brief")
+        row = ins_resp.data[0]
+
+    return {
+        "share_token": row["share_token"],
+        "title": row["title"],
+        "include_graph": row.get("include_graph", include_graph),
+        "include_activity": row.get("include_activity", include_activity),
+        "is_active": row.get("is_active", True),
+        "view_count": row.get("view_count", 0),
+        "created_at": row.get("created_at"),
+        "updated_at": row.get("updated_at"),
+        "expires_at": row.get("expires_at"),
+    }
+
+
+def get_share_status(user_id: str, task_id: str) -> Optional[Dict[str, Any]]:
+    """Return active share metadata for a task owned by user_id, or None."""
+    supabase = get_supabase()
+    _verify_task_owner(supabase, task_id, user_id)
+
+    resp = (
+        supabase.table("shared_briefs")
+        .select(
+            "share_token, title, include_graph, include_activity, is_active, view_count, created_at, updated_at, expires_at"
+        )
+        .eq("task_id", task_id)
+        .eq("user_id", str(user_id))
+        .eq("is_active", True)
+        .limit(1)
+        .execute()
+    )
+    if not resp.data:
+        return None
+    row = resp.data[0]
+    exp = _parse_iso_dt(row.get("expires_at"))
+    if exp and exp < datetime.now(timezone.utc):
+        return None
+    return row
+
+
+def revoke_share(user_id: str, task_id: str) -> bool:
+    """Deactivate any active share links for the given task."""
+    supabase = get_supabase()
+    _verify_task_owner(supabase, task_id, user_id)
+
+    supabase.table("shared_briefs").update(
+        {"is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}
+    ).eq("task_id", task_id).eq("user_id", str(user_id)).eq("is_active", True).execute()
+    return True
+
+
+def get_public_brief(share_token: str) -> Optional[Dict[str, Any]]:
+    """Fetch an active, non-expired shared brief by token without exposing PII."""
+    supabase = get_supabase()
+    resp = (
+        supabase.table("shared_briefs")
+        .select("id, title, payload, include_graph, include_activity, is_active, view_count, created_at, updated_at, expires_at")
+        .eq("share_token", share_token)
+        .eq("is_active", True)
+        .limit(1)
+        .execute()
+    )
+    if not resp.data:
+        return None
+
+    row = resp.data[0]
+    exp = _parse_iso_dt(row.get("expires_at"))
+    if exp and exp < datetime.now(timezone.utc):
+        return None
+
+    new_count = int(row.get("view_count") or 0) + 1
+    try:
+        supabase.table("shared_briefs").update({"view_count": new_count}).eq(
+            "id", row["id"]
+        ).execute()
+    except Exception:
+        # View count increment is best-effort and should not block reading
+        pass
+
+    return {
+        "title": row["title"],
+        "payload": row["payload"],
+        "include_graph": row.get("include_graph", True),
+        "include_activity": row.get("include_activity", False),
+        "view_count": new_count,
+        "created_at": row.get("created_at"),
+        "updated_at": row.get("updated_at"),
+        "expires_at": row.get("expires_at"),
+    }

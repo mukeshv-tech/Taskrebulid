@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArchitectureDiagram } from './ArchitectureDiagram';
+import { SharedBriefView } from './SharedBriefView';
 
 const SYSTEM_ARCHITECTURE_MERMAID = `flowchart TD
 
@@ -121,6 +122,15 @@ class node_website toneTeal
 `;
 
 export const App: React.FC = () => {
+  const briefMatch =
+    typeof window !== 'undefined'
+      ? window.location.pathname.match(/^\/brief\/([A-Za-z0-9_-]+)\/?$/)
+      : null;
+
+  if (briefMatch && briefMatch[1]) {
+    return <SharedBriefView token={briefMatch[1]} />;
+  }
+
   return (
     <>
       <div className="ambient-glow" />

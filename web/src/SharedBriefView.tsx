@@ -1,0 +1,336 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArchitectureDiagram } from './ArchitectureDiagram';
+
+interface BriefTopic {
+  name: string;
+  confidence?: number | null;
+}
+
+interface BriefResource {
+  title: string;
+  url: string;
+}
+
+interface BriefResourceAnalysis {
+  resource_name: string;
+  relevance: string;
+  reason: string;
+}
+
+interface BriefGraphNode {
+  id: string;
+  label: string;
+  node_type: string;
+  description?: string;
+}
+
+interface BriefGraphEdge {
+  source: string;
+  target: string;
+  relationship_type: string;
+}
+
+interface BriefActivity {
+  event_type: string;
+  title?: string;
+  url?: string;
+  timestamp: string;
+}
+
+interface PublicBriefResponse {
+  title: string;
+  view_count: number;
+  created_at: string;
+  updated_at?: string;
+  payload: {
+    task_name: string;
+    task_created_at?: string;
+    summary?: string;
+    topics?: BriefTopic[];
+    resources?: BriefResource[];
+    resource_analysis?: BriefResourceAnalysis[];
+    suggested_next_steps?: string[];
+    graph?: {
+      nodes: BriefGraphNode[];
+      edges: BriefGraphEdge[];
+    } | null;
+    activities?: BriefActivity[];
+  };
+}
+
+interface SharedBriefViewProps {
+  token: string;
+}
+
+const sanitizeMermaidLabel = (text: string): string => {
+  return String(text || 'Node')
+    .replace(/["`<>[\]{}()#;]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 48);
+};
+
+export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
+  const [brief, setBrief] = useState<PublicBriefResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || '';
+        const res = await fetch(`${apiBase}/api/public/briefs/${encodeURIComponent(token)}`);
+        if (!res.ok) {
+          if (res.status === 404) {
+            throw new Error('This research brief link is invalid, expired, or has been revoked.');
+          }
+          throw new Error('Failed to load shared research brief.');
+        }
+        const data: PublicBriefResponse = await res.json();
+        if (!cancelled) {
+          setBrief(data);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setError(err?.message || 'Unable to load research brief.');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const mermaidChart = useMemo(() => {
+    const graph = brief?.payload?.graph;
+    if (!graph || !graph.nodes || graph.nodes.length === 0) return '';
+
+    const idMap = new Map<string, string>();
+    const lines: string[] = ['flowchart LR'];
+
+    graph.nodes.forEach((node, idx) => {
+      const safeId = `n${idx}`;
+      idMap.set(node.id, safeId);
+      const label = sanitizeMermaidLabel(node.label);
+      lines.push(`  ${safeId}["${label}"]`);
+    });
+
+    (graph.edges || []).forEach((edge) => {
+      const src = idMap.get(edge.source);
+      const tgt = idMap.get(edge.target);
+      if (!src || !tgt || src === tgt) return;
+      const rel = sanitizeMermaidLabel(edge.relationship_type || 'related');
+      lines.push(`  ${src} -->|"${rel}"| ${tgt}`);
+    });
+
+    return lines.join('\n');
+  }, [brief]);
+
+  if (loading) {
+    return (
+      <div className="container" style={{ padding: '80px 20px', maxWidth: '880px', margin: '0 auto', textAlign: 'center' }}>
+        <div className="ambient-glow" />
+        <p style={{ color: 'var(--text-secondary)', fontSize: '15px' }}>Loading shared research brief...</p>
+      </div>
+    );
+  }
+
+  if (error || !brief) {
+    return (
+      <div className="container" style={{ padding: '80px 20px', maxWidth: '640px', margin: '0 auto', textAlign: 'center' }}>
+        <div className="ambient-glow" />
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '32px' }}>
+          <h2 style={{ marginBottom: '10px', color: 'var(--text-primary)' }}>Research Brief Unavailable</h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: '20px', fontSize: '14px' }}>
+            {error || 'This research brief could not be found.'}
+          </p>
+          <a
+            href="/"
+            style={{
+              display: 'inline-block',
+              padding: '8px 16px',
+              borderRadius: '8px',
+              background: 'var(--accent-indigo)',
+              color: '#ffffff',
+              textDecoration: 'none',
+              fontSize: '13px',
+              fontWeight: 600,
+            }}
+          >
+            Back to TaskRebuild
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  const { payload } = brief;
+  const formattedDate = new Date(brief.updated_at || brief.created_at).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+
+  return (
+    <>
+      <div className="ambient-glow" />
+      <header className="navbar">
+        <div className="container nav-content">
+          <a href="/" className="logo" style={{ textDecoration: 'none', color: 'inherit' }}>
+            TaskRebuild
+          </a>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>
+            <span>Read-Only Research Brief</span>
+            <span>•</span>
+            <span>{brief.view_count} views</span>
+          </div>
+        </div>
+      </header>
+
+      <main className="container" style={{ maxWidth: '880px', margin: '0 auto', padding: '36px 20px 80px' }}>
+        {/* Title & Metadata */}
+        <div style={{ marginBottom: '28px', borderBottom: '1px solid var(--border-color)', paddingBottom: '20px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--accent-cyan)', fontWeight: 600, marginBottom: '8px' }}>
+            PUBLISHED SNAPSHOT · {formattedDate}
+          </div>
+          <h1 style={{ fontSize: '30px', lineHeight: 1.25, marginBottom: '14px', color: 'var(--text-primary)' }}>
+            {payload.task_name || brief.title}
+          </h1>
+
+          {payload.topics && payload.topics.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {payload.topics.map((topic, i) => (
+                <span
+                  key={i}
+                  style={{
+                    fontSize: '12px',
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    background: 'rgba(99, 102, 241, 0.14)',
+                    border: '1px solid rgba(99, 102, 241, 0.35)',
+                    color: '#c7d2fe',
+                  }}
+                >
+                  #{topic.name}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Executive Summary */}
+        {payload.summary && (
+          <section style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '16px', marginBottom: '10px', color: 'var(--accent-cyan)' }}>Executive Summary</h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
+              {payload.summary}
+            </p>
+          </section>
+        )}
+
+        {/* Curated Resources */}
+        <section style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+          <h2 style={{ fontSize: '16px', marginBottom: '12px', color: 'var(--text-primary)' }}>
+            Curated Resources ({payload.resources?.length || 0})
+          </h2>
+          {!payload.resources || payload.resources.length === 0 ? (
+            <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>No resources included in this brief.</p>
+          ) : (
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {payload.resources.map((res, idx) => (
+                <li key={idx} style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '2px' }}>
+                    {idx + 1}. {res.title || 'Untitled Resource'}
+                  </div>
+                  <a
+                    href={res.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: '12px', color: 'var(--accent-cyan)', wordBreak: 'break-all' }}
+                  >
+                    {res.url}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Resource Insights */}
+        {payload.resource_analysis && payload.resource_analysis.length > 0 && (
+          <section style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '16px', marginBottom: '12px', color: 'var(--text-primary)' }}>Resource Insights</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {payload.resource_analysis.map((ra, idx) => (
+                <div key={idx} style={{ paddingLeft: '12px', borderLeft: '3px solid var(--accent-indigo)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                    <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>{ra.resource_name}</strong>
+                    <span style={{ fontSize: '11px', color: 'var(--accent-emerald)', fontWeight: 600 }}>
+                      {ra.relevance}
+                    </span>
+                  </div>
+                  {ra.reason && <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{ra.reason}</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Suggested Next Steps */}
+        {payload.suggested_next_steps && payload.suggested_next_steps.length > 0 && (
+          <section style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '16px', marginBottom: '12px', color: 'var(--text-primary)' }}>Recommended Next Steps</h2>
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {payload.suggested_next_steps.map((step, idx) => (
+                <li key={idx} style={{ fontSize: '13px', color: 'var(--text-secondary)', display: 'flex', gap: '8px' }}>
+                  <span style={{ color: 'var(--accent-emerald)' }}>☐</span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Knowledge Graph */}
+        {mermaidChart && (
+          <section style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '16px', marginBottom: '12px', color: 'var(--text-primary)' }}>
+              Knowledge Graph ({payload.graph?.nodes.length || 0} nodes)
+            </h2>
+            <ArchitectureDiagram chartDefinition={mermaidChart} />
+          </section>
+        )}
+
+        {/* Optional Activity Timeline */}
+        {payload.activities && payload.activities.length > 0 && (
+          <section style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '16px', marginBottom: '12px', color: 'var(--text-primary)' }}>
+              Activity Timeline ({payload.activities.length} events)
+            </h2>
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {payload.activities.map((act, idx) => (
+                <li key={idx} style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', gap: '12px', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px' }}>
+                  <span>
+                    <strong style={{ color: 'var(--accent-cyan)', marginRight: '6px' }}>[{act.event_type}]</strong>
+                    {act.title || act.url || 'Browser event'}
+                  </span>
+                  <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                    {act.timestamp ? new Date(act.timestamp).toLocaleString() : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </main>
+    </>
+  );
+};
