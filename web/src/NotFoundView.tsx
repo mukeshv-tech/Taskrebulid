@@ -63,8 +63,33 @@ export const NotFoundView: React.FC = () => {
     <>
       <style>{`
         @keyframes tr-pulse-ring {
-          0% { transform: scale(0.8); opacity: 0.75; }
-          100% { transform: scale(2.1); opacity: 0; }
+          0% { transform: scale(0.85); opacity: 0.7; }
+          100% { transform: scale(2.2); opacity: 0; }
+        }
+        @keyframes tr-float-soft {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-6px); }
+        }
+        .tr-404-dot-hover:hover {
+          r: 6;
+          fill: #a5f3fc;
+          opacity: 1;
+        }
+        .tr-404-btn-primary {
+          transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+        }
+        .tr-404-btn-primary:hover {
+          transform: translateY(-1px);
+          filter: brightness(1.08);
+          box-shadow: 0 10px 26px rgba(99, 102, 241, 0.45);
+        }
+        .tr-404-btn-secondary {
+          transition: transform 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+        }
+        .tr-404-btn-secondary:hover {
+          transform: translateY(-1px);
+          border-color: rgba(56, 189, 248, 0.45);
+          color: #f8fafc;
         }
       `}</style>
 
@@ -89,12 +114,43 @@ export const NotFoundView: React.FC = () => {
           textAlign: 'center',
         }}
       >
+        {/* Status Pill */}
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontFamily: 'var(--font-mono)',
+            fontSize: '11px',
+            fontWeight: 600,
+            letterSpacing: '0.1em',
+            color: 'var(--accent-cyan)',
+            background: 'rgba(56, 189, 248, 0.08)',
+            border: '1px solid rgba(56, 189, 248, 0.24)',
+            borderRadius: '999px',
+            padding: '5px 14px',
+            marginBottom: '26px',
+          }}
+        >
+          <span
+            style={{
+              width: '7px',
+              height: '7px',
+              borderRadius: '50%',
+              background: '#38bdf8',
+              boxShadow: '0 0 8px #38bdf8',
+            }}
+          />
+          ROUTE NOT INDEXED · 404
+        </div>
+
         {/* Animated 404 Constellation / Node Pattern */}
         <div
           style={{
             width: 'min(100%, 660px)',
-            marginBottom: '28px',
+            marginBottom: '30px',
             userSelect: 'none',
+            animation: 'tr-float-soft 6s ease-in-out infinite',
           }}
         >
           <svg
@@ -105,7 +161,8 @@ export const NotFoundView: React.FC = () => {
             <defs>
               <linearGradient id="tr-404-grad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#38bdf8" />
-                <stop offset="100%" stopColor="#818cf8" />
+                <stop offset="55%" stopColor="#818cf8" />
+                <stop offset="100%" stopColor="#c084fc" />
               </linearGradient>
               <filter id="tr-404-glow" x="-30%" y="-30%" width="160%" height="160%">
                 <feGaussianBlur stdDeviation="5" result="blur" />
@@ -126,15 +183,33 @@ export const NotFoundView: React.FC = () => {
                   return `${x},${y}`;
                 })
                 .join(' ');
-              const litSet = new Set(digit.path.map(([c, r]) => `${c},${r}`));
+              const litOrder = new Map<string, number>();
+              digit.path.forEach(([c, r], stepIdx) => {
+                const key = `${c},${r}`;
+                if (!litOrder.has(key)) litOrder.set(key, stepIdx);
+              });
 
               return (
                 <g key={digit.id} transform={`translate(${offsetX}, 0)`}>
+                  {/* Subtle constellation grid hairlines */}
+                  {Array.from({ length: GRID_SIZE }).map((_, idx) => {
+                    const pos = PAD + idx * CELL;
+                    const end = PAD + (GRID_SIZE - 1) * CELL;
+                    return (
+                      <g key={`grid-${idx}`} opacity={0.12}>
+                        <line x1={PAD} y1={pos} x2={end} y2={pos} stroke="#475569" strokeWidth={0.75} strokeDasharray="2 4" />
+                        <line x1={pos} y1={PAD} x2={pos} y2={end} stroke="#475569" strokeWidth={0.75} strokeDasharray="2 4" />
+                      </g>
+                    );
+                  })}
+
                   {/* 5x5 Node Grid */}
                   {Array.from({ length: GRID_SIZE }).map((_, r) =>
                     Array.from({ length: GRID_SIZE }).map((__, c) => {
                       const [cx, cy] = toXY([c, r]);
-                      const isLit = isActive && litSet.has(`${c},${r}`);
+                      const stepOrder = litOrder.get(`${c},${r}`);
+                      const isLit = isActive && stepOrder !== undefined;
+                      const nodeDelay = stepOrder !== undefined ? `${stepOrder * 110}ms` : '0ms';
                       return (
                         <g key={`${c}-${r}`}>
                           {isLit && (
@@ -144,8 +219,8 @@ export const NotFoundView: React.FC = () => {
                               r={7}
                               fill="none"
                               stroke="#38bdf8"
-                              strokeWidth={1.5}
-                                style={{
+                              strokeWidth={1.4}
+                              style={{
                                 transformOrigin: `${cx}px ${cy}px`,
                                 animation: 'tr-pulse-ring 2.6s ease-out infinite',
                                 animationDelay: `${(c + r) * 0.14}s`,
@@ -153,12 +228,16 @@ export const NotFoundView: React.FC = () => {
                             />
                           )}
                           <circle
+                            className="tr-404-dot-hover"
                             cx={cx}
                             cy={cy}
                             r={isLit ? 5 : 3}
                             fill={isLit ? '#38bdf8' : '#334155'}
                             opacity={isLit ? 1 : 0.45}
-                            style={{ transition: 'all 0.35s ease' }}
+                            style={{
+                              transition: 'all 0.4s ease',
+                              transitionDelay: isLit ? nodeDelay : '0ms',
+                            }}
                           />
                         </g>
                       );
@@ -170,10 +249,10 @@ export const NotFoundView: React.FC = () => {
                     points={pointsStr}
                     fill="none"
                     stroke="#38bdf8"
-                    strokeWidth={14}
+                    strokeWidth={15}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    opacity={isActive ? 0.16 : 0}
+                    opacity={isActive ? 0.18 : 0}
                     strokeDasharray={len}
                     strokeDashoffset={isActive ? 0 : len}
                     style={{
@@ -202,14 +281,25 @@ export const NotFoundView: React.FC = () => {
           </svg>
         </div>
 
-        {/* Copy & Actions */}
-        <div style={{ maxWidth: '560px', width: '100%' }}>
+        {/* Copy & Actions Card */}
+        <div
+          style={{
+            maxWidth: '540px',
+            width: '100%',
+            background: 'rgba(14, 19, 38, 0.72)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '16px',
+            padding: '28px 26px',
+            backdropFilter: 'blur(12px)',
+            boxShadow: '0 20px 48px rgba(0, 0, 0, 0.35)',
+          }}
+        >
           <h1
             style={{
-              fontSize: 'clamp(28px, 5vw, 44px)',
+              fontSize: 'clamp(26px, 4.5vw, 38px)',
               fontWeight: 700,
               lineHeight: 1.15,
-              marginBottom: '12px',
+              marginBottom: '10px',
               color: 'var(--text-primary)',
             }}
           >
@@ -218,7 +308,7 @@ export const NotFoundView: React.FC = () => {
 
           <p
             style={{
-              fontSize: '15px',
+              fontSize: '14px',
               color: 'var(--text-secondary)',
               lineHeight: 1.6,
               marginBottom: '18px',
@@ -238,7 +328,7 @@ export const NotFoundView: React.FC = () => {
                 border: '1px solid rgba(56, 189, 248, 0.25)',
                 borderRadius: '8px',
                 padding: '6px 12px',
-                marginBottom: '26px',
+                marginBottom: '22px',
                 wordBreak: 'break-all',
               }}
             >
@@ -249,6 +339,7 @@ export const NotFoundView: React.FC = () => {
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <a
               href="/"
+              className="tr-404-btn-primary"
               style={{
                 display: 'inline-block',
                 padding: '10px 22px',
@@ -265,6 +356,7 @@ export const NotFoundView: React.FC = () => {
             </a>
             <a
               href="/docs"
+              className="tr-404-btn-secondary"
               style={{
                 display: 'inline-block',
                 padding: '10px 22px',
