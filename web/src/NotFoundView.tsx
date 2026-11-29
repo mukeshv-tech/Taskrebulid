@@ -47,7 +47,6 @@ const pathLengthApprox = (pts: Point[]): number => {
 export const NotFoundView: React.FC = () => {
   const attemptedPath =
     typeof window !== 'undefined' ? window.location.pathname : '';
-  const [replayKey, setReplayKey] = useState(0);
   const [drawnCount, setDrawnCount] = useState(0);
 
   useEffect(() => {
@@ -58,11 +57,7 @@ export const NotFoundView: React.FC = () => {
       }, d.delayMs + 50)
     );
     return () => timers.forEach((t) => clearTimeout(t));
-  }, [replayKey]);
-
-  const handleReplay = () => {
-    setReplayKey((k) => k + 1);
-  };
+  }, []);
 
   return (
     <>
@@ -70,9 +65,6 @@ export const NotFoundView: React.FC = () => {
         @keyframes tr-pulse-ring {
           0% { transform: scale(0.8); opacity: 0.75; }
           100% { transform: scale(2.1); opacity: 0; }
-        }
-        .tr-404-grid-wrap:hover .tr-404-replay-hint {
-          opacity: 1;
         }
       `}</style>
 
@@ -99,17 +91,7 @@ export const NotFoundView: React.FC = () => {
       >
         {/* Animated 404 Constellation / Node Pattern */}
         <div
-          key={replayKey}
-          className="tr-404-grid-wrap"
-          onClick={handleReplay}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') handleReplay();
-          }}
-          title="Click to replay 404 trace"
           style={{
-            cursor: 'pointer',
             width: 'min(100%, 660px)',
             marginBottom: '28px',
             userSelect: 'none',
@@ -218,18 +200,6 @@ export const NotFoundView: React.FC = () => {
               );
             })}
           </svg>
-          <div
-            className="tr-404-replay-hint"
-            style={{
-              marginTop: '10px',
-              fontSize: '11px',
-              color: 'var(--text-muted)',
-              opacity: 0.6,
-              transition: 'opacity 0.2s ease',
-            }}
-          >
-            Click pattern to replay
-          </div>
         </div>
 
         {/* Copy & Actions */}
