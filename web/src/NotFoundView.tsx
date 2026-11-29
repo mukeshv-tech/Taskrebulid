@@ -147,25 +147,38 @@ export const NotFoundView: React.FC = () => {
         {/* Animated 404 Constellation / Node Pattern */}
         <div
           style={{
-            width: 'min(100%, 660px)',
-            marginBottom: '30px',
+            position: 'relative',
+            width: 'min(100%, 700px)',
+            marginBottom: '32px',
             userSelect: 'none',
             animation: 'tr-float-soft 6s ease-in-out infinite',
           }}
         >
+          {/* Ambient radial aura behind 404 */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: '-18px -24px',
+              background:
+                'radial-gradient(ellipse at 50% 50%, rgba(56, 189, 248, 0.22), rgba(99, 102, 241, 0.14) 48%, transparent 74%)',
+              filter: 'blur(18px)',
+              pointerEvents: 'none',
+              zIndex: 0,
+            }}
+          />
           <svg
-            viewBox={`0 0 ${GRID_SPAN * 3 + 72} ${GRID_SPAN}`}
-            style={{ width: '100%', height: 'auto', overflow: 'visible', display: 'block' }}
+            viewBox={`-14 -14 ${GRID_SPAN * 3 + 72 + 28} ${GRID_SPAN + 28}`}
+            style={{ position: 'relative', zIndex: 1, width: '100%', height: 'auto', overflow: 'visible', display: 'block' }}
             aria-label="404"
           >
             <defs>
               <linearGradient id="tr-404-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#38bdf8" />
-                <stop offset="55%" stopColor="#818cf8" />
-                <stop offset="100%" stopColor="#c084fc" />
+                <stop offset="0%" stopColor="#67e8f9" />
+                <stop offset="50%" stopColor="#38bdf8" />
+                <stop offset="100%" stopColor="#a855f7" />
               </linearGradient>
-              <filter id="tr-404-glow" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="5" result="blur" />
+              <filter id="tr-404-glow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="7" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
                   <feMergeNode in="SourceGraphic" />
@@ -191,6 +204,19 @@ export const NotFoundView: React.FC = () => {
 
               return (
                 <g key={digit.id} transform={`translate(${offsetX}, 0)`}>
+                  {/* Elevated Digit Tile Backdrop */}
+                  <rect
+                    x={-6}
+                    y={-6}
+                    width={GRID_SPAN + 12}
+                    height={GRID_SPAN + 12}
+                    rx={14}
+                    fill="rgba(14, 19, 38, 0.78)"
+                    stroke={isActive ? 'rgba(56, 189, 248, 0.34)' : 'rgba(51, 65, 85, 0.35)'}
+                    strokeWidth={1.2}
+                    style={{ transition: 'stroke 0.45s ease' }}
+                  />
+
                   {/* Subtle constellation grid hairlines */}
                   {Array.from({ length: GRID_SIZE }).map((_, idx) => {
                     const pos = PAD + idx * CELL;
@@ -231,9 +257,11 @@ export const NotFoundView: React.FC = () => {
                             className="tr-404-dot-hover"
                             cx={cx}
                             cy={cy}
-                            r={isLit ? 5 : 3}
-                            fill={isLit ? '#38bdf8' : '#334155'}
-                            opacity={isLit ? 1 : 0.45}
+                            r={isLit ? 6 : 3}
+                            fill={isLit ? '#e0f2fe' : '#334155'}
+                            stroke={isLit ? '#38bdf8' : 'none'}
+                            strokeWidth={isLit ? 2 : 0}
+                            opacity={isLit ? 1 : 0.48}
                             style={{
                               transition: 'all 0.4s ease',
                               transitionDelay: isLit ? nodeDelay : '0ms',
@@ -249,10 +277,10 @@ export const NotFoundView: React.FC = () => {
                     points={pointsStr}
                     fill="none"
                     stroke="#38bdf8"
-                    strokeWidth={15}
+                    strokeWidth={22}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    opacity={isActive ? 0.18 : 0}
+                    opacity={isActive ? 0.32 : 0}
                     strokeDasharray={len}
                     strokeDashoffset={isActive ? 0 : len}
                     style={{
@@ -265,7 +293,7 @@ export const NotFoundView: React.FC = () => {
                     points={pointsStr}
                     fill="none"
                     stroke="url(#tr-404-grad)"
-                    strokeWidth={5.5}
+                    strokeWidth={7.5}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     filter="url(#tr-404-glow)"
