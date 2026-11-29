@@ -206,3 +206,51 @@ def test_expired_brief_returns_404():
     with patch("app.services.brief_service.get_supabase", return_value=fake_sb):
         res = client.get("/api/public/briefs/expired-token-123")
         assert res.status_code == 404
+
+
+def test_url_sanitization_and_validation_and_cache_headers():
+    db = _seed_db()
+    db["task_resources"].append(
+        {
+            "id": "res-xss",
+            "task_id": "task-1",
+            "title": "Evil Link",
+            "url": "javascript:alert(1)",
+            "created_at": "2026-11-01T10:06:00Z",
+        }
+    )
+    fake_sb = FakeSupabase(db)
+
+    app.dependency_overrides[get_current_user] = lambda: USER_A
+    try:
+        with patch("app.services.brief_service.get_supabase", return_value=fake_sb), patch(
+            "app.services.brief_service.get_task_graph",
+            return_value={"nodes": [], "edges": []},
+        ):
+            # Reject invalid expires_in_days
+            bad_exp = client.post(
+                "/api/tasks/task-1/share",
+                json={"include_graph": False, "expires_in_days": 0},
+            )
+            assert bad_exp.status_code == 422
+
+            res = client.post(
+                "/api/tasks/task-1/share",
+                json={"include_graph": False, "include_activity": False, "expires_in_days": 30},
+            )
+            assert res.status_code == 200
+            token = res.json()["share_token"]
+
+            app.dependency_overrides.clear()
+            pub_res = client.get(f"/api/public/briefs/{token}")
+            assert pub_res.status_code == 200
+            assert pub_res.headers.get("cache-control") == "no-store"
+            urls = [r["url"] for r in pub_res.json()["payload"]["resources"]]
+            assert "https://oauth.net/2/" in urls
+            assert all(u.startswith("https://") or u.startswith("http://") for u in urls)
+
+            # Invalid token format should return 404 immediately
+            bad_tok = client.get("/api/public/briefs/bad$token!")
+            assert bad_tok.status_code == 404
+    finally:
+        app.dependency_overrides.clear()

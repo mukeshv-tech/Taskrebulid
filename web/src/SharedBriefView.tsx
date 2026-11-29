@@ -42,6 +42,7 @@ interface PublicBriefResponse {
   view_count: number;
   created_at: string;
   updated_at?: string;
+  expires_at?: string | null;
   payload: {
     task_name: string;
     task_created_at?: string;
@@ -62,6 +63,19 @@ interface SharedBriefViewProps {
   token: string;
 }
 
+const safeHttpUrl = (url?: string): string => {
+  if (!url) return '';
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch {
+    // ignore invalid URLs
+  }
+  return '';
+};
+
 const sanitizeMermaidLabel = (text: string): string => {
   return String(text || 'Node')
     .replace(/["`<>[\]{}()#;]/g, ' ')
@@ -74,6 +88,7 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
   const [brief, setBrief] = useState<PublicBriefResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [copiedMd, setCopiedMd] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -178,6 +193,37 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
     month: 'short',
     day: 'numeric',
   });
+  const formattedExpiry = brief.expires_at
+    ? new Date(brief.expires_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    : null;
+
+  const handleCopyMarkdown = async () => {
+    const lines: string[] = [`# ${payload.task_name || brief.title}`, ''];
+    if (payload.summary) {
+      lines.push('## Executive Summary', '', payload.summary, '');
+    }
+    if (payload.resources && payload.resources.length > 0) {
+      lines.push(`## Curated Resources (${payload.resources.length})`, '');
+      payload.resources.forEach((r, i) => {
+        const href = safeHttpUrl(r.url);
+        lines.push(`${i + 1}. [${r.title || 'Untitled Resource'}](${href || r.url})`);
+      });
+      lines.push('');
+    }
+    if (payload.suggested_next_steps && payload.suggested_next_steps.length > 0) {
+      lines.push('## Recommended Next Steps', '');
+      payload.suggested_next_steps.forEach((s) => lines.push(`- [ ] ${s}`));
+      lines.push('');
+    }
+    const text = lines.join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMd(true);
+      setTimeout(() => setCopiedMd(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   return (
     <>
@@ -187,10 +233,40 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
           <a href="/" className="logo" style={{ textDecoration: 'none', color: 'inherit' }}>
             TaskRebuild
           </a>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', color: 'var(--text-muted)' }}>
             <span>Read-Only Research Brief</span>
             <span>•</span>
             <span>{brief.view_count} views</span>
+            <button
+              onClick={handleCopyMarkdown}
+              style={{
+                padding: '4px 10px',
+                fontSize: '11px',
+                borderRadius: '6px',
+                border: '1px solid var(--border-color)',
+                background: copiedMd ? 'var(--accent-emerald)' : 'var(--bg-card)',
+                color: copiedMd ? '#ffffff' : 'var(--text-primary)',
+                cursor: 'pointer',
+                fontWeight: 600,
+              }}
+            >
+              {copiedMd ? '✓ Copied MD' : 'Copy Markdown'}
+            </button>
+            <button
+              onClick={() => window.print()}
+              style={{
+                padding: '4px 10px',
+                fontSize: '11px',
+                borderRadius: '6px',
+                border: '1px solid var(--border-color)',
+                background: 'var(--bg-card)',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+                fontWeight: 600,
+              }}
+            >
+              Print / PDF
+            </button>
           </div>
         </div>
       </header>
@@ -200,6 +276,7 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
         <div style={{ marginBottom: '28px', borderBottom: '1px solid var(--border-color)', paddingBottom: '20px' }}>
           <div style={{ fontSize: '12px', color: 'var(--accent-cyan)', fontWeight: 600, marginBottom: '8px' }}>
             PUBLISHED SNAPSHOT · {formattedDate}
+            {formattedExpiry && <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}> · Expires {formattedExpiry}</span>}
           </div>
           <h1 style={{ fontSize: '30px', lineHeight: 1.25, marginBottom: '14px', color: 'var(--text-primary)' }}>
             {payload.task_name || brief.title}
@@ -245,21 +322,30 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
             <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>No resources included in this brief.</p>
           ) : (
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {payload.resources.map((res, idx) => (
-                <li key={idx} style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '2px' }}>
-                    {idx + 1}. {res.title || 'Untitled Resource'}
-                  </div>
-                  <a
-                    href={res.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ fontSize: '12px', color: 'var(--accent-cyan)', wordBreak: 'break-all' }}
-                  >
-                    {res.url}
-                  </a>
-                </li>
-              ))}
+              {payload.resources.map((res, idx) => {
+                const safeHref = safeHttpUrl(res.url);
+                return (
+                  <li key={idx} style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '2px' }}>
+                      {idx + 1}. {res.title || 'Untitled Resource'}
+                    </div>
+                    {safeHref ? (
+                      <a
+                        href={safeHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ fontSize: '12px', color: 'var(--accent-cyan)', wordBreak: 'break-all' }}
+                      >
+                        {safeHref}
+                      </a>
+                    ) : (
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)', wordBreak: 'break-all' }}>
+                        {res.url}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

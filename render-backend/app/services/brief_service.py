@@ -1,9 +1,27 @@
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 from app.services.graph_service import get_task_graph
 from app.supabase import get_supabase
+
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
+def _safe_http_url(url: Optional[str]) -> str:
+    """Allow only http:// and https:// URLs to prevent javascript:/data: XSS."""
+    if not url or not isinstance(url, str):
+        return ""
+    cleaned = url.strip()
+    try:
+        parsed = urlparse(cleaned)
+        if parsed.scheme.lower() in ("http", "https") and parsed.netloc:
+            return cleaned
+    except Exception:
+        pass
+    return ""
 
 
 def _parse_iso_dt(value: Optional[str]) -> Optional[datetime]:
@@ -48,14 +66,16 @@ def build_sanitized_brief_payload(
         str(r.get("id")): (r.get("title") or r.get("url") or "Untitled Resource")
         for r in raw_resources
     }
-    resources: List[Dict[str, Any]] = [
-        {
-            "title": r.get("title") or "Untitled Resource",
-            "url": r.get("url") or "",
-        }
-        for r in raw_resources
-        if r.get("url")
-    ]
+    resources: List[Dict[str, Any]] = []
+    for r in raw_resources:
+        safe_url = _safe_http_url(r.get("url"))
+        if safe_url:
+            resources.append(
+                {
+                    "title": r.get("title") or "Untitled Resource",
+                    "url": safe_url,
+                }
+            )
 
     # 2. Latest AI Analysis
     ai_resp = (
@@ -139,7 +159,7 @@ def build_sanitized_brief_payload(
                 {
                     "event_type": act.get("event_type") or "event",
                     "title": act.get("title") or "",
-                    "url": act.get("url") or "",
+                    "url": _safe_http_url(act.get("url")),
                     "timestamp": act.get("timestamp") or "",
                 }
             )
@@ -280,8 +300,13 @@ def revoke_share(user_id: str, task_id: str) -> bool:
     return True
 
 
-def get_public_brief(share_token: str) -> Optional[Dict[str, Any]]:
+def get_public_brief(
+    share_token: str, increment_view: bool = True
+) -> Optional[Dict[str, Any]]:
     """Fetch an active, non-expired shared brief by token without exposing PII."""
+    if not share_token or not _TOKEN_RE.match(share_token):
+        return None
+
     supabase = get_supabase()
     resp = (
         supabase.table("shared_briefs")
@@ -299,14 +324,16 @@ def get_public_brief(share_token: str) -> Optional[Dict[str, Any]]:
     if exp and exp < datetime.now(timezone.utc):
         return None
 
-    new_count = int(row.get("view_count") or 0) + 1
-    try:
-        supabase.table("shared_briefs").update({"view_count": new_count}).eq(
-            "id", row["id"]
-        ).execute()
-    except Exception:
-        # View count increment is best-effort and should not block reading
-        pass
+    new_count = int(row.get("view_count") or 0)
+    if increment_view:
+        new_count += 1
+        try:
+            supabase.table("shared_briefs").update({"view_count": new_count}).eq(
+                "id", row["id"]
+            ).execute()
+        except Exception:
+            # View count increment is best-effort and should not block reading
+            pass
 
     return {
         "title": row["title"],

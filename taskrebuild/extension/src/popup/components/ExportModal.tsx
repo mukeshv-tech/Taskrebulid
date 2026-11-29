@@ -25,6 +25,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [shareData, setShareData] = useState<any>(null);
   const [includeGraph, setIncludeGraph] = useState(true);
   const [includeActivity, setIncludeActivity] = useState(false);
+  const [expiresInDays, setExpiresInDays] = useState<string>('');
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
 
   useEffect(() => {
@@ -61,9 +62,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setShareLoading(true);
     setShareError('');
     try {
+      const parsedDays = expiresInDays ? parseInt(expiresInDays, 10) : null;
       const res = await createShareBrief(task.id, {
         include_graph: includeGraph,
         include_activity: includeActivity,
+        expires_in_days: parsedDays,
       });
       setShareData(res);
     } catch (e: any) {
@@ -95,7 +98,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleCopyShareUrl = async () => {
     const url = getPublicShareUrl();
     if (!url) return;
-    await navigator.clipboard.writeText(url);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const el = document.createElement('textarea');
+      el.value = url;
+      el.style.position = 'fixed';
+      el.style.opacity = '0';
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+    }
     setShareLinkCopied(true);
     setTimeout(() => setShareLinkCopied(false), 2000);
   };
@@ -353,6 +367,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     disabled={shareLoading}
                   />
                   <span>Include Activity Timeline (off by default for privacy)</span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px' }}>
+                  <span>Link Expiration</span>
+                  <select
+                    value={expiresInDays}
+                    onChange={(e) => setExpiresInDays(e.target.value)}
+                    disabled={shareLoading}
+                    style={{
+                      fontSize: '11px',
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--border-color, #cbd5e1)',
+                      background: 'var(--bg-primary, #ffffff)',
+                      color: 'var(--text-primary, #0f172a)',
+                    }}
+                  >
+                    <option value="">Never expires</option>
+                    <option value="7">7 days</option>
+                    <option value="30">30 days</option>
+                    <option value="90">90 days</option>
+                  </select>
                 </label>
               </div>
 

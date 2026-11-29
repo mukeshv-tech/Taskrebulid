@@ -1,9 +1,11 @@
+import html
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse
 from app.routes import health, auth, tasks, resources, activity, ai, graph, resume, monitoring, search, debug, metrics, clusters, knowledge, briefs
+from app.services.brief_service import get_public_brief
 from app.config import settings
 
 from contextlib import asynccontextmanager
@@ -102,6 +104,27 @@ if STATIC_DIR.exists():
     @app.get("/brief/{share_token}", include_in_schema=False)
     async def serve_shared_brief(share_token: str):
         index_file = STATIC_DIR / "index.html"
-        if index_file.exists():
-            return FileResponse(index_file)
-        return {"status": "ok", "message": "Brief viewer unavailable"}
+        if not index_file.exists():
+            return {"status": "ok", "message": "Brief viewer unavailable"}
+        try:
+            brief = get_public_brief(share_token, increment_view=False)
+            if brief:
+                raw_html = index_file.read_text(encoding="utf-8")
+                safe_title = html.escape(f"{brief.get('title', 'Research Brief')} | TaskRebuild")
+                summary_text = (brief.get("payload") or {}).get("summary") or "Shared read-only research brief from TaskRebuild."
+                safe_desc = html.escape(str(summary_text)[:200])
+                og_tags = (
+                    f"<title>{safe_title}</title>"
+                    f'<meta name="description" content="{safe_desc}" />'
+                    f'<meta property="og:title" content="{safe_title}" />'
+                    f'<meta property="og:description" content="{safe_desc}" />'
+                    f'<meta property="og:type" content="article" />'
+                )
+                injected = raw_html.replace(
+                    "<title>TaskRebuild | Browser research workspace</title>",
+                    og_tags,
+                )
+                return HTMLResponse(content=injected, headers={"Cache-Control": "no-store"})
+        except Exception:
+            pass
+        return FileResponse(index_file)
