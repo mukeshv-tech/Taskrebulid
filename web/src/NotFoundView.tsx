@@ -44,7 +44,7 @@ const pathLengthApprox = (pts: Point[]): number => {
   return Math.ceil(total);
 };
 
-const buildRoundedPath = (pts: Point[], radius = 11): string => {
+const buildRoundedPath = (pts: Point[], radius = 22): string => {
   if (pts.length < 2) return '';
   const coords = pts.map(toXY);
   const isClosed =
@@ -62,7 +62,7 @@ const buildRoundedPath = (pts: Point[], radius = 11): string => {
     const dx2 = next[0] - curr[0];
     const dy2 = next[1] - curr[1];
     const len2 = Math.hypot(dx2, dy2) || 1;
-    const r = Math.min(radius, len1 * 0.42, len2 * 0.42);
+    const r = Math.min(radius, len1 * 0.48, len2 * 0.48);
     return {
       enter: [curr[0] - (dx1 / len1) * r, curr[1] - (dy1 / len1) * r],
       exit: [curr[0] + (dx2 / len2) * r, curr[1] + (dy2 / len2) * r],
@@ -246,7 +246,7 @@ export const NotFoundView: React.FC = () => {
               const offsetX = dIdx * (GRID_SPAN + 36);
               const isActive = drawnCount >= dIdx + 1;
               const len = pathLengthApprox(digit.path);
-              const pathD = buildRoundedPath(digit.path, 12);
+              const pathD = buildRoundedPath(digit.path, 22);
               const litOrder = new Map<string, number>();
               digit.path.forEach(([c, r], stepIdx) => {
                 const key = `${c},${r}`;
@@ -261,7 +261,7 @@ export const NotFoundView: React.FC = () => {
                     y={-6}
                     width={GRID_SPAN + 12}
                     height={GRID_SPAN + 12}
-                    rx={24}
+                    rx={30}
                     fill="rgba(14, 19, 38, 0.78)"
                     stroke={isActive ? 'rgba(56, 189, 248, 0.34)' : 'rgba(51, 65, 85, 0.35)'}
                     strokeWidth={1.2}
