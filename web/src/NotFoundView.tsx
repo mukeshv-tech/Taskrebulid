@@ -44,6 +44,62 @@ const pathLengthApprox = (pts: Point[]): number => {
   return Math.ceil(total);
 };
 
+const buildRoundedPath = (pts: Point[], radius = 11): string => {
+  if (pts.length < 2) return '';
+  const coords = pts.map(toXY);
+  const isClosed =
+    coords[0][0] === coords[coords.length - 1][0] &&
+    coords[0][1] === coords[coords.length - 1][1];
+
+  const cornerSegment = (
+    prev: [number, number],
+    curr: [number, number],
+    next: [number, number]
+  ): { enter: [number, number]; exit: [number, number] } => {
+    const dx1 = curr[0] - prev[0];
+    const dy1 = curr[1] - prev[1];
+    const len1 = Math.hypot(dx1, dy1) || 1;
+    const dx2 = next[0] - curr[0];
+    const dy2 = next[1] - curr[1];
+    const len2 = Math.hypot(dx2, dy2) || 1;
+    const r = Math.min(radius, len1 * 0.42, len2 * 0.42);
+    return {
+      enter: [curr[0] - (dx1 / len1) * r, curr[1] - (dy1 / len1) * r],
+      exit: [curr[0] + (dx2 / len2) * r, curr[1] + (dy2 / len2) * r],
+    };
+  };
+
+  if (isClosed && coords.length >= 4) {
+    const loopPts = coords.slice(0, -1);
+    const n = loopPts.length;
+    const firstCorner = cornerSegment(loopPts[n - 1], loopPts[0], loopPts[1]);
+    const parts: string[] = [`M ${firstCorner.exit[0].toFixed(2)} ${firstCorner.exit[1].toFixed(2)}`];
+    for (let i = 1; i <= n; i++) {
+      const prev = loopPts[(i - 1) % n];
+      const curr = loopPts[i % n];
+      const next = loopPts[(i + 1) % n];
+      const { enter, exit } = cornerSegment(prev, curr, next);
+      parts.push(
+        `L ${enter[0].toFixed(2)} ${enter[1].toFixed(2)}`,
+        `Q ${curr[0].toFixed(2)} ${curr[1].toFixed(2)} ${exit[0].toFixed(2)} ${exit[1].toFixed(2)}`
+      );
+    }
+    return parts.join(' ');
+  }
+
+  const parts: string[] = [`M ${coords[0][0].toFixed(2)} ${coords[0][1].toFixed(2)}`];
+  for (let i = 1; i < coords.length - 1; i++) {
+    const { enter, exit } = cornerSegment(coords[i - 1], coords[i], coords[i + 1]);
+    parts.push(
+      `L ${enter[0].toFixed(2)} ${enter[1].toFixed(2)}`,
+      `Q ${coords[i][0].toFixed(2)} ${coords[i][1].toFixed(2)} ${exit[0].toFixed(2)} ${exit[1].toFixed(2)}`
+    );
+  }
+  const last = coords[coords.length - 1];
+  parts.push(`L ${last[0].toFixed(2)} ${last[1].toFixed(2)}`);
+  return parts.join(' ');
+};
+
 export const NotFoundView: React.FC = () => {
   const attemptedPath =
     typeof window !== 'undefined' ? window.location.pathname : '';
@@ -190,12 +246,7 @@ export const NotFoundView: React.FC = () => {
               const offsetX = dIdx * (GRID_SPAN + 36);
               const isActive = drawnCount >= dIdx + 1;
               const len = pathLengthApprox(digit.path);
-              const pointsStr = digit.path
-                .map((p) => {
-                  const [x, y] = toXY(p);
-                  return `${x},${y}`;
-                })
-                .join(' ');
+              const pathD = buildRoundedPath(digit.path, 12);
               const litOrder = new Map<string, number>();
               digit.path.forEach(([c, r], stepIdx) => {
                 const key = `${c},${r}`;
@@ -210,7 +261,7 @@ export const NotFoundView: React.FC = () => {
                     y={-6}
                     width={GRID_SPAN + 12}
                     height={GRID_SPAN + 12}
-                    rx={14}
+                    rx={24}
                     fill="rgba(14, 19, 38, 0.78)"
                     stroke={isActive ? 'rgba(56, 189, 248, 0.34)' : 'rgba(51, 65, 85, 0.35)'}
                     strokeWidth={1.2}
@@ -273,8 +324,8 @@ export const NotFoundView: React.FC = () => {
                   )}
 
                   {/* Soft Glow Trace */}
-                  <polyline
-                    points={pointsStr}
+                  <path
+                    d={pathD}
                     fill="none"
                     stroke="#38bdf8"
                     strokeWidth={22}
@@ -289,8 +340,8 @@ export const NotFoundView: React.FC = () => {
                   />
 
                   {/* Crisp Foreground Trace */}
-                  <polyline
-                    points={pointsStr}
+                  <path
+                    d={pathD}
                     fill="none"
                     stroke="url(#tr-404-grad)"
                     strokeWidth={7.5}
@@ -316,7 +367,7 @@ export const NotFoundView: React.FC = () => {
             width: '100%',
             background: 'rgba(14, 19, 38, 0.72)',
             border: '1px solid var(--border-color)',
-            borderRadius: '16px',
+            borderRadius: '24px',
             padding: '28px 26px',
             backdropFilter: 'blur(12px)',
             boxShadow: '0 20px 48px rgba(0, 0, 0, 0.35)',
