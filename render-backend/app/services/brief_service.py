@@ -207,6 +207,7 @@ def create_or_refresh_share(
     expires_in_days: Optional[int] = None,
     passcode: Optional[str] = None,
     clear_passcode: bool = False,
+    max_views: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a new active share link for a task or refresh its existing snapshot."""
     supabase = get_supabase()
@@ -236,10 +237,12 @@ def create_or_refresh_share(
     )
 
     existing = existing_resp.data[0] if existing_resp.data else None
-    # Never resurrect an expired token; deactivate it and mint a fresh one
+    # Never resurrect an expired or view-exhausted token; deactivate it and mint a fresh one
     if existing:
         exp = _parse_iso_dt(existing.get("expires_at"))
-        if exp and exp < now_dt:
+        ex_max = existing.get("max_views")
+        ex_views = int(existing.get("view_count") or 0)
+        if (exp and exp < now_dt) or (ex_max is not None and ex_views >= int(ex_max)):
             supabase.table("shared_briefs").update(
                 {"is_active": False, "updated_at": now_iso}
             ).eq("id", existing["id"]).execute()
@@ -260,6 +263,7 @@ def create_or_refresh_share(
             "include_graph": include_graph,
             "include_activity": include_activity,
             "passcode_hash": next_passcode_hash,
+            "max_views": max_views,
             "updated_at": now_iso,
             "expires_at": expires_at_iso,
         }
@@ -281,6 +285,7 @@ def create_or_refresh_share(
             "include_graph": include_graph,
             "include_activity": include_activity,
             "passcode_hash": next_passcode_hash,
+            "max_views": max_views,
             "is_active": True,
             "view_count": 0,
             "created_at": now_iso,
@@ -298,6 +303,7 @@ def create_or_refresh_share(
         "include_graph": row.get("include_graph", include_graph),
         "include_activity": row.get("include_activity", include_activity),
         "has_passcode": bool(row.get("passcode_hash")),
+        "max_views": row.get("max_views"),
         "is_active": row.get("is_active", True),
         "view_count": row.get("view_count", 0),
         "created_at": row.get("created_at"),
@@ -314,7 +320,7 @@ def get_share_status(user_id: str, task_id: str) -> Optional[Dict[str, Any]]:
     resp = (
         supabase.table("shared_briefs")
         .select(
-            "share_token, title, include_graph, include_activity, passcode_hash, is_active, view_count, created_at, updated_at, expires_at"
+            "share_token, title, include_graph, include_activity, passcode_hash, max_views, is_active, view_count, created_at, updated_at, expires_at"
         )
         .eq("task_id", task_id)
         .eq("user_id", str(user_id))
@@ -328,14 +334,19 @@ def get_share_status(user_id: str, task_id: str) -> Optional[Dict[str, Any]]:
     exp = _parse_iso_dt(row.get("expires_at"))
     if exp and exp < datetime.now(timezone.utc):
         return None
+    max_views = row.get("max_views")
+    view_count = int(row.get("view_count") or 0)
+    if max_views is not None and view_count >= int(max_views):
+        return None
     return {
         "share_token": row["share_token"],
         "title": row["title"],
         "include_graph": row.get("include_graph", True),
         "include_activity": row.get("include_activity", False),
         "has_passcode": bool(row.get("passcode_hash")),
+        "max_views": max_views,
         "is_active": row.get("is_active", True),
-        "view_count": row.get("view_count", 0),
+        "view_count": view_count,
         "created_at": row.get("created_at"),
         "updated_at": row.get("updated_at"),
         "expires_at": row.get("expires_at"),
@@ -365,7 +376,7 @@ def get_public_brief(
     supabase = get_supabase()
     resp = (
         supabase.table("shared_briefs")
-        .select("id, title, payload, include_graph, include_activity, passcode_hash, is_active, view_count, created_at, updated_at, expires_at")
+        .select("id, title, payload, include_graph, include_activity, passcode_hash, max_views, is_active, view_count, created_at, updated_at, expires_at")
         .eq("share_token", share_token)
         .eq("is_active", True)
         .limit(1)
@@ -379,22 +390,31 @@ def get_public_brief(
     if exp and exp < datetime.now(timezone.utc):
         return None
 
+    max_views = row.get("max_views")
+    current_count = int(row.get("view_count") or 0)
+    if max_views is not None and current_count >= int(max_views):
+        return None
+
     stored_hash = row.get("passcode_hash")
     if stored_hash:
         if not passcode:
             return {
                 "requires_passcode": True,
                 "title": "Protected Research Brief",
-                "view_count": int(row.get("view_count") or 0),
+                "view_count": current_count,
+                "max_views": max_views,
             }
         if not _verify_passcode(passcode, stored_hash):
             raise PermissionError("Invalid passcode")
 
-    new_count = int(row.get("view_count") or 0)
+    new_count = current_count
     if increment_view:
         new_count += 1
+        update_fields: Dict[str, Any] = {"view_count": new_count}
+        if max_views is not None and new_count >= int(max_views):
+            update_fields["is_active"] = False
         try:
-            supabase.table("shared_briefs").update({"view_count": new_count}).eq(
+            supabase.table("shared_briefs").update(update_fields).eq(
                 "id", row["id"]
             ).execute()
         except Exception:
@@ -408,6 +428,7 @@ def get_public_brief(
         "include_graph": row.get("include_graph", True),
         "include_activity": row.get("include_activity", False),
         "view_count": new_count,
+        "max_views": max_views,
         "created_at": row.get("created_at"),
         "updated_at": row.get("updated_at"),
         "expires_at": row.get("expires_at"),

@@ -330,3 +330,42 @@ def test_custom_404_page_for_web_and_json_for_api():
     api_res = client.get("/api/nonexistent/endpoint")
     assert api_res.status_code == 404
     assert "application/json" in api_res.headers.get("content-type", "")
+
+
+def test_max_views_burn_after_reading():
+    db = _seed_db()
+    fake_sb = FakeSupabase(db)
+
+    app.dependency_overrides[get_current_user] = lambda: USER_A
+    try:
+        with patch("app.services.brief_service.get_supabase", return_value=fake_sb), patch(
+            "app.services.brief_service.get_task_graph",
+            return_value={"nodes": [], "edges": []},
+        ):
+            bad_mv = client.post(
+                "/api/tasks/task-1/share",
+                json={"include_graph": False, "max_views": 0},
+            )
+            assert bad_mv.status_code == 422
+
+            res = client.post(
+                "/api/tasks/task-1/share",
+                json={"include_graph": False, "max_views": 1},
+            )
+            assert res.status_code == 200
+            token = res.json()["share_token"]
+            assert res.json()["max_views"] == 1
+
+            app.dependency_overrides.clear()
+
+            # 1st view succeeds and burns the link
+            first = client.get(f"/api/public/briefs/{token}")
+            assert first.status_code == 200
+            assert first.json()["view_count"] == 1
+            assert first.json()["max_views"] == 1
+
+            # 2nd view returns 404
+            second = client.get(f"/api/public/briefs/{token}")
+            assert second.status_code == 404
+    finally:
+        app.dependency_overrides.clear()

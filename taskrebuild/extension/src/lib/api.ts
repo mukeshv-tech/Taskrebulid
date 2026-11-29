@@ -203,6 +203,7 @@ export const createShareBrief = (
     expires_in_days?: number | null;
     passcode?: string | null;
     clear_passcode?: boolean;
+    max_views?: number | null;
   }
 ) => fetchApi(`/api/tasks/${taskId}/share`, { method: 'POST', body: JSON.stringify(options) });
 

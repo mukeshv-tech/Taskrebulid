@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS public.shared_briefs (
     include_activity BOOLEAN NOT NULL DEFAULT false,
     is_active BOOLEAN NOT NULL DEFAULT true,
     passcode_hash TEXT,
+    max_views INTEGER,
     view_count INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),

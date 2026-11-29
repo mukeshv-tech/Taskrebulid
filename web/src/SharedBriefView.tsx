@@ -41,6 +41,7 @@ interface PublicBriefResponse {
   requires_passcode?: boolean;
   title: string;
   view_count: number;
+  max_views?: number | null;
   created_at: string;
   updated_at?: string;
   expires_at?: string | null;
@@ -328,7 +329,14 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', color: 'var(--text-muted)' }}>
             <span>Read-Only Research Brief</span>
             <span>•</span>
-            <span>{brief.view_count} views</span>
+            <span>
+              {brief.view_count}{brief.max_views ? ` / ${brief.max_views}` : ''} views
+            </span>
+            {brief.max_views && brief.view_count >= brief.max_views && (
+              <span style={{ color: '#f59e0b', fontWeight: 600 }}>
+                (Final view — link closed)
+              </span>
+            )}
             <button
               onClick={handleCopyMarkdown}
               style={{

@@ -26,6 +26,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [includeGraph, setIncludeGraph] = useState(true);
   const [includeActivity, setIncludeActivity] = useState(false);
   const [expiresInDays, setExpiresInDays] = useState<string>('');
+  const [maxViews, setMaxViews] = useState<string>('');
   const [passcodeInput, setPasscodeInput] = useState('');
   const [clearPasscode, setClearPasscode] = useState(false);
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
@@ -43,6 +44,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             setShareData(res);
             if (typeof res.include_graph === 'boolean') setIncludeGraph(res.include_graph);
             if (typeof res.include_activity === 'boolean') setIncludeActivity(res.include_activity);
+            setMaxViews(res.max_views ? String(res.max_views) : '');
           } else {
             setShareData(null);
           }
@@ -65,12 +67,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setShareError('');
     try {
       const parsedDays = expiresInDays ? parseInt(expiresInDays, 10) : null;
+      const parsedMaxViews = maxViews ? parseInt(maxViews, 10) : null;
       const res = await createShareBrief(task.id, {
         include_graph: includeGraph,
         include_activity: includeActivity,
         expires_in_days: parsedDays,
         passcode: passcodeInput.trim() || null,
         clear_passcode: clearPasscode,
+        max_views: parsedMaxViews,
       });
       setShareData(res);
       setPasscodeInput('');
@@ -395,6 +399,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     <option value="90">90 days</option>
                   </select>
                 </label>
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px' }}>
+                  <span>Max Views</span>
+                  <select
+                    value={maxViews}
+                    onChange={(e) => setMaxViews(e.target.value)}
+                    disabled={shareLoading}
+                    style={{
+                      fontSize: '11px',
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--border-color, #cbd5e1)',
+                      background: 'var(--bg-primary, #ffffff)',
+                      color: 'var(--text-primary, #0f172a)',
+                    }}
+                  >
+                    <option value="">Unlimited</option>
+                    <option value="1">1 view (Burn after reading)</option>
+                    <option value="5">5 views</option>
+                    <option value="25">25 views</option>
+                    <option value="100">100 views</option>
+                  </select>
+                </label>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px' }}>
                     <span>Passcode {shareData?.has_passcode ? '🔒 (Active)' : '(Optional)'}</span>
@@ -445,7 +471,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       ● Live Read-Only Link
                     </span>
                     <span style={{ fontSize: '10px', color: 'var(--text-muted, #64748b)' }}>
-                      {shareData.view_count ?? 0} views
+                      {shareData.view_count ?? 0}{shareData.max_views ? ` / ${shareData.max_views}` : ''} views
                     </span>
                   </div>
                   <input

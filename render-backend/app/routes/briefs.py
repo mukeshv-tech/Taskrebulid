@@ -70,6 +70,7 @@ class ShareBriefRequest(BaseModel):
     expires_in_days: Optional[int] = Field(default=None, ge=1, le=365)
     passcode: Optional[str] = Field(default=None, max_length=64)
     clear_passcode: bool = False
+    max_views: Optional[int] = Field(default=None, ge=1, le=10000)
 
 
 class UnlockBriefRequest(BaseModel):
@@ -97,6 +98,7 @@ def publish_task_brief(
             expires_in_days=body.expires_in_days,
             passcode=body.passcode,
             clear_passcode=body.clear_passcode,
+            max_views=body.max_views,
         )
         return {
             **record,
