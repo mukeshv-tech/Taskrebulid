@@ -1,13 +1,26 @@
-import React from 'react';
-import { SharedBriefView } from './SharedBriefView';
+import React, { Suspense, lazy } from 'react';
 import { NotFoundView } from './NotFoundView';
+
+const SharedBriefView = lazy(() =>
+  import('./SharedBriefView').then((m) => ({ default: m.SharedBriefView }))
+);
 
 export const App: React.FC = () => {
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
   const briefMatch = pathname.match(/^\/brief\/([A-Za-z0-9_-]+)\/?$/);
 
   if (briefMatch && briefMatch[1]) {
-    return <SharedBriefView token={briefMatch[1]} />;
+    return (
+      <Suspense
+        fallback={
+          <div className="container" style={{ padding: '80px 20px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+            Loading shared research brief...
+          </div>
+        }
+      >
+        <SharedBriefView token={briefMatch[1]} />
+      </Suspense>
+    );
   }
 
   if (pathname !== '/' && pathname !== '/index.html') {

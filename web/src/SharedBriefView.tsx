@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArchitectureDiagram } from './ArchitectureDiagram';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { NotFoundView } from './NotFoundView';
+
+const ArchitectureDiagram = lazy(() =>
+  import('./ArchitectureDiagram').then((m) => ({ default: m.ArchitectureDiagram }))
+);
 
 interface BriefTopic {
   name: string;
@@ -467,7 +470,9 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
             <h2 style={{ fontSize: '16px', marginBottom: '12px', color: 'var(--text-primary)' }}>
               Knowledge Graph ({payload.graph?.nodes.length || 0} nodes)
             </h2>
-            <ArchitectureDiagram chartDefinition={mermaidChart} />
+            <Suspense fallback={<p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Rendering graph...</p>}>
+              <ArchitectureDiagram chartDefinition={mermaidChart} />
+            </Suspense>
           </section>
         )}
 
