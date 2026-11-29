@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -8,6 +11,23 @@ from app.services.graph_service import get_task_graph
 from app.supabase import get_supabase
 
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
+def _hash_passcode(passcode: str) -> str:
+    salt = os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", passcode.encode("utf-8"), salt, 100_000)
+    return f"{salt.hex()}${digest.hex()}"
+
+
+def _verify_passcode(passcode: str, stored: str) -> bool:
+    try:
+        salt_hex, digest_hex = stored.split("$", 1)
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(digest_hex)
+        actual = hashlib.pbkdf2_hmac("sha256", passcode.encode("utf-8"), salt, 100_000)
+        return hmac.compare_digest(actual, expected)
+    except Exception:
+        return False
 
 
 def _safe_http_url(url: Optional[str]) -> str:
@@ -185,6 +205,8 @@ def create_or_refresh_share(
     include_graph: bool = True,
     include_activity: bool = False,
     expires_in_days: Optional[int] = None,
+    passcode: Optional[str] = None,
+    clear_passcode: bool = False,
 ) -> Dict[str, Any]:
     """Create a new active share link for a task or refresh its existing snapshot."""
     supabase = get_supabase()
@@ -213,13 +235,31 @@ def create_or_refresh_share(
         .execute()
     )
 
-    if existing_resp.data:
-        existing = existing_resp.data[0]
+    existing = existing_resp.data[0] if existing_resp.data else None
+    # Never resurrect an expired token; deactivate it and mint a fresh one
+    if existing:
+        exp = _parse_iso_dt(existing.get("expires_at"))
+        if exp and exp < now_dt:
+            supabase.table("shared_briefs").update(
+                {"is_active": False, "updated_at": now_iso}
+            ).eq("id", existing["id"]).execute()
+            existing = None
+
+    cleaned_passcode = passcode.strip() if isinstance(passcode, str) else ""
+    if cleaned_passcode:
+        next_passcode_hash: Optional[str] = _hash_passcode(cleaned_passcode)
+    elif clear_passcode:
+        next_passcode_hash = None
+    else:
+        next_passcode_hash = existing.get("passcode_hash") if existing else None
+
+    if existing:
         update_data = {
             "title": payload["task_name"],
             "payload": payload,
             "include_graph": include_graph,
             "include_activity": include_activity,
+            "passcode_hash": next_passcode_hash,
             "updated_at": now_iso,
             "expires_at": expires_at_iso,
         }
@@ -231,7 +271,7 @@ def create_or_refresh_share(
         )
         row = upd_resp.data[0] if upd_resp.data else {**existing, **update_data}
     else:
-        share_token = secrets.token_urlsafe(12)
+        share_token = secrets.token_urlsafe(24)
         insert_data = {
             "user_id": str(user_id),
             "task_id": task_id,
@@ -240,6 +280,7 @@ def create_or_refresh_share(
             "payload": payload,
             "include_graph": include_graph,
             "include_activity": include_activity,
+            "passcode_hash": next_passcode_hash,
             "is_active": True,
             "view_count": 0,
             "created_at": now_iso,
@@ -256,6 +297,7 @@ def create_or_refresh_share(
         "title": row["title"],
         "include_graph": row.get("include_graph", include_graph),
         "include_activity": row.get("include_activity", include_activity),
+        "has_passcode": bool(row.get("passcode_hash")),
         "is_active": row.get("is_active", True),
         "view_count": row.get("view_count", 0),
         "created_at": row.get("created_at"),
@@ -272,7 +314,7 @@ def get_share_status(user_id: str, task_id: str) -> Optional[Dict[str, Any]]:
     resp = (
         supabase.table("shared_briefs")
         .select(
-            "share_token, title, include_graph, include_activity, is_active, view_count, created_at, updated_at, expires_at"
+            "share_token, title, include_graph, include_activity, passcode_hash, is_active, view_count, created_at, updated_at, expires_at"
         )
         .eq("task_id", task_id)
         .eq("user_id", str(user_id))
@@ -286,7 +328,18 @@ def get_share_status(user_id: str, task_id: str) -> Optional[Dict[str, Any]]:
     exp = _parse_iso_dt(row.get("expires_at"))
     if exp and exp < datetime.now(timezone.utc):
         return None
-    return row
+    return {
+        "share_token": row["share_token"],
+        "title": row["title"],
+        "include_graph": row.get("include_graph", True),
+        "include_activity": row.get("include_activity", False),
+        "has_passcode": bool(row.get("passcode_hash")),
+        "is_active": row.get("is_active", True),
+        "view_count": row.get("view_count", 0),
+        "created_at": row.get("created_at"),
+        "updated_at": row.get("updated_at"),
+        "expires_at": row.get("expires_at"),
+    }
 
 
 def revoke_share(user_id: str, task_id: str) -> bool:
@@ -301,7 +354,9 @@ def revoke_share(user_id: str, task_id: str) -> bool:
 
 
 def get_public_brief(
-    share_token: str, increment_view: bool = True
+    share_token: str,
+    increment_view: bool = True,
+    passcode: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Fetch an active, non-expired shared brief by token without exposing PII."""
     if not share_token or not _TOKEN_RE.match(share_token):
@@ -310,7 +365,7 @@ def get_public_brief(
     supabase = get_supabase()
     resp = (
         supabase.table("shared_briefs")
-        .select("id, title, payload, include_graph, include_activity, is_active, view_count, created_at, updated_at, expires_at")
+        .select("id, title, payload, include_graph, include_activity, passcode_hash, is_active, view_count, created_at, updated_at, expires_at")
         .eq("share_token", share_token)
         .eq("is_active", True)
         .limit(1)
@@ -324,6 +379,17 @@ def get_public_brief(
     if exp and exp < datetime.now(timezone.utc):
         return None
 
+    stored_hash = row.get("passcode_hash")
+    if stored_hash:
+        if not passcode:
+            return {
+                "requires_passcode": True,
+                "title": "Protected Research Brief",
+                "view_count": int(row.get("view_count") or 0),
+            }
+        if not _verify_passcode(passcode, stored_hash):
+            raise PermissionError("Invalid passcode")
+
     new_count = int(row.get("view_count") or 0)
     if increment_view:
         new_count += 1
@@ -336,6 +402,7 @@ def get_public_brief(
             pass
 
     return {
+        "requires_passcode": False,
         "title": row["title"],
         "payload": row["payload"],
         "include_graph": row.get("include_graph", True),

@@ -26,6 +26,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [includeGraph, setIncludeGraph] = useState(true);
   const [includeActivity, setIncludeActivity] = useState(false);
   const [expiresInDays, setExpiresInDays] = useState<string>('');
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const [clearPasscode, setClearPasscode] = useState(false);
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
 
   useEffect(() => {
@@ -67,8 +69,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         include_graph: includeGraph,
         include_activity: includeActivity,
         expires_in_days: parsedDays,
+        passcode: passcodeInput.trim() || null,
+        clear_passcode: clearPasscode,
       });
       setShareData(res);
+      setPasscodeInput('');
+      setClearPasscode(false);
     } catch (e: any) {
       setShareError(e?.message || 'Failed to publish research brief.');
     } finally {
@@ -389,6 +395,41 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     <option value="90">90 days</option>
                   </select>
                 </label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px' }}>
+                    <span>Passcode {shareData?.has_passcode ? '🔒 (Active)' : '(Optional)'}</span>
+                    <input
+                      type="password"
+                      value={passcodeInput}
+                      onChange={(e) => {
+                        setPasscodeInput(e.target.value);
+                        if (e.target.value) setClearPasscode(false);
+                      }}
+                      placeholder={shareData?.has_passcode ? 'Enter new to change...' : 'Set access PIN...'}
+                      disabled={shareLoading}
+                      style={{
+                        width: '150px',
+                        fontSize: '11px',
+                        padding: '4px 8px',
+                        borderRadius: '4px',
+                        border: '1px solid var(--border-color, #cbd5e1)',
+                        background: 'var(--bg-primary, #ffffff)',
+                        color: 'var(--text-primary, #0f172a)',
+                      }}
+                    />
+                  </label>
+                  {shareData?.has_passcode && !passcodeInput && (
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted, #64748b)', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={clearPasscode}
+                        onChange={(e) => setClearPasscode(e.target.checked)}
+                        disabled={shareLoading}
+                      />
+                      <span>Remove passcode on next refresh</span>
+                    </label>
+                  )}
+                </div>
               </div>
 
               {shareError && (

@@ -254,3 +254,69 @@ def test_url_sanitization_and_validation_and_cache_headers():
             assert bad_tok.status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_passcode_protection_and_expired_token_rotation():
+    db = _seed_db()
+    past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    db["shared_briefs"].append(
+        {
+            "id": "sb-old-expired",
+            "user_id": USER_A.id,
+            "task_id": "task-1",
+            "share_token": "old-expired-token",
+            "title": "Old",
+            "payload": {"task_name": "Old"},
+            "is_active": True,
+            "view_count": 5,
+            "expires_at": past,
+        }
+    )
+    fake_sb = FakeSupabase(db)
+
+    app.dependency_overrides[get_current_user] = lambda: USER_A
+    try:
+        with patch("app.services.brief_service.get_supabase", return_value=fake_sb), patch(
+            "app.services.brief_service.get_task_graph",
+            return_value={"nodes": [], "edges": []},
+        ):
+            # Re-publishing after expiry must mint a NEW token and deactivate the old one
+            res = client.post(
+                "/api/tasks/task-1/share",
+                json={"include_graph": False, "passcode": "secret123"},
+            )
+            assert res.status_code == 200
+            new_token = res.json()["share_token"]
+            assert new_token != "old-expired-token"
+            assert res.json()["has_passcode"] is True
+            assert len(new_token) >= 24
+
+            app.dependency_overrides.clear()
+
+            # Old token remains dead
+            assert client.get("/api/public/briefs/old-expired-token").status_code == 404
+
+            # GET on protected brief does not leak payload or title
+            locked = client.get(f"/api/public/briefs/{new_token}")
+            assert locked.status_code == 200
+            locked_json = locked.json()
+            assert locked_json["requires_passcode"] is True
+            assert "payload" not in locked_json
+
+            # Wrong passcode -> 403
+            wrong = client.post(
+                f"/api/public/briefs/{new_token}/unlock",
+                json={"passcode": "wrong"},
+            )
+            assert wrong.status_code == 403
+
+            # Correct passcode -> 200 with payload
+            ok = client.post(
+                f"/api/public/briefs/{new_token}/unlock",
+                json={"passcode": "secret123"},
+            )
+            assert ok.status_code == 200
+            assert ok.json()["requires_passcode"] is False
+            assert ok.json()["payload"]["summary"] == "Reviewed OAuth2 PKCE flows."
+    finally:
+        app.dependency_overrides.clear()

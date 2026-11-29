@@ -14,24 +14,45 @@ from app.services.brief_service import (
 
 router = APIRouter()
 
-# Lightweight per-IP sliding-window rate limit for public brief reads
+# Bounded per-IP sliding-window rate limits for public endpoints
 _PUBLIC_RATE_LIMIT = 60
-_PUBLIC_RATE_WINDOW_SECS = 60.0
+_UNLOCK_RATE_LIMIT = 10
+_RATE_WINDOW_SECS = 60.0
+_MAX_TRACKED_KEYS = 2000
 _ip_hits: Dict[str, Deque[float]] = defaultdict(deque)
+_unlock_hits: Dict[str, Deque[float]] = defaultdict(deque)
 
 
-def _enforce_public_rate_limit(request: Request) -> None:
+def _extract_client_ip(request: Request) -> str:
+    """Use the proxy-appended rightmost X-Forwarded-For IP (not spoofable leftmost)."""
     forwarded = request.headers.get("x-forwarded-for")
-    client_ip = (
-        forwarded.split(",")[0].strip()
-        if forwarded
-        else (request.client.host if request.client else "unknown")
-    )
+    if forwarded:
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    return request.client.host if request.client else "unknown"
+
+
+def _check_rate_limit(
+    buckets: Dict[str, Deque[float]], key: str, limit: int
+) -> None:
     now = time.monotonic()
-    hits = _ip_hits[client_ip]
-    while hits and now - hits[0] > _PUBLIC_RATE_WINDOW_SECS:
+    if key not in buckets and len(buckets) >= _MAX_TRACKED_KEYS:
+        # Evict oldest/stale buckets to prevent unbounded memory growth
+        stale_keys = [
+            k
+            for k, q in list(buckets.items())
+            if not q or now - q[-1] > _RATE_WINDOW_SECS
+        ]
+        for k in stale_keys:
+            buckets.pop(k, None)
+        if len(buckets) >= _MAX_TRACKED_KEYS:
+            buckets.pop(next(iter(buckets)), None)
+
+    hits = buckets[key]
+    while hits and now - hits[0] > _RATE_WINDOW_SECS:
         hits.popleft()
-    if len(hits) >= _PUBLIC_RATE_LIMIT:
+    if len(hits) >= limit:
         raise HTTPException(
             status_code=429,
             detail="Too many requests. Please try again shortly.",
@@ -39,10 +60,20 @@ def _enforce_public_rate_limit(request: Request) -> None:
     hits.append(now)
 
 
+def enforce_public_rate_limit(request: Request) -> None:
+    _check_rate_limit(_ip_hits, _extract_client_ip(request), _PUBLIC_RATE_LIMIT)
+
+
 class ShareBriefRequest(BaseModel):
     include_graph: bool = True
     include_activity: bool = False
     expires_in_days: Optional[int] = Field(default=None, ge=1, le=365)
+    passcode: Optional[str] = Field(default=None, max_length=64)
+    clear_passcode: bool = False
+
+
+class UnlockBriefRequest(BaseModel):
+    passcode: str = Field(..., min_length=1, max_length=64)
 
 
 def _build_share_url(request: Request, share_token: str) -> str:
@@ -64,6 +95,8 @@ def publish_task_brief(
             include_graph=body.include_graph,
             include_activity=body.include_activity,
             expires_in_days=body.expires_in_days,
+            passcode=body.passcode,
+            clear_passcode=body.clear_passcode,
         )
         return {
             **record,
@@ -110,9 +143,33 @@ def revoke_task_share(task_id: str, user=Depends(get_current_user)):
 
 @router.get("/api/public/briefs/{share_token}")
 def read_public_brief(share_token: str, request: Request, response: Response):
-    _enforce_public_rate_limit(request)
+    enforce_public_rate_limit(request)
     response.headers["Cache-Control"] = "no-store"
     brief = get_public_brief(share_token, increment_view=True)
+    if not brief:
+        raise HTTPException(
+            status_code=404, detail="Shared research brief not found or expired"
+        )
+    return brief
+
+
+@router.post("/api/public/briefs/{share_token}/unlock")
+def unlock_public_brief(
+    share_token: str,
+    body: UnlockBriefRequest,
+    request: Request,
+    response: Response,
+):
+    ip = _extract_client_ip(request)
+    _check_rate_limit(_unlock_hits, f"{ip}:{share_token}", _UNLOCK_RATE_LIMIT)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        brief = get_public_brief(
+            share_token, increment_view=True, passcode=body.passcode
+        )
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="Invalid passcode")
+
     if not brief:
         raise HTTPException(
             status_code=404, detail="Shared research brief not found or expired"

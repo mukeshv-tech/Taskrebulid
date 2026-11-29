@@ -197,7 +197,13 @@ export const saveResourceAsKnowledge = (taskId: string, resourceId: string, data
 
 export const createShareBrief = (
   taskId: string,
-  options: { include_graph: boolean; include_activity: boolean; expires_in_days?: number | null }
+  options: {
+    include_graph: boolean;
+    include_activity: boolean;
+    expires_in_days?: number | null;
+    passcode?: string | null;
+    clear_passcode?: boolean;
+  }
 ) => fetchApi(`/api/tasks/${taskId}/share`, { method: 'POST', body: JSON.stringify(options) });
 
 export const getShareBriefStatus = (taskId: string) =>

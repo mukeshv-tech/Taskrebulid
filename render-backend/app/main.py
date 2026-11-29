@@ -1,10 +1,11 @@
 import html
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse
 from app.routes import health, auth, tasks, resources, activity, ai, graph, resume, monitoring, search, debug, metrics, clusters, knowledge, briefs
+from app.routes.briefs import enforce_public_rate_limit
 from app.services.brief_service import get_public_brief
 from app.config import settings
 
@@ -102,13 +103,14 @@ if STATIC_DIR.exists():
         return {"status": "ok", "message": "TaskRebuild API"}
 
     @app.get("/brief/{share_token}", include_in_schema=False)
-    async def serve_shared_brief(share_token: str):
+    async def serve_shared_brief(share_token: str, request: Request):
+        enforce_public_rate_limit(request)
         index_file = STATIC_DIR / "index.html"
         if not index_file.exists():
             return {"status": "ok", "message": "Brief viewer unavailable"}
         try:
             brief = get_public_brief(share_token, increment_view=False)
-            if brief:
+            if brief and not brief.get("requires_passcode"):
                 raw_html = index_file.read_text(encoding="utf-8")
                 safe_title = html.escape(f"{brief.get('title', 'Research Brief')} | TaskRebuild")
                 summary_text = (brief.get("payload") or {}).get("summary") or "Shared read-only research brief from TaskRebuild."

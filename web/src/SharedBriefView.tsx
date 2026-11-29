@@ -38,6 +38,7 @@ interface BriefActivity {
 }
 
 interface PublicBriefResponse {
+  requires_passcode?: boolean;
   title: string;
   view_count: number;
   created_at: string;
@@ -89,12 +90,17 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedMd, setCopiedMd] = useState(false);
+  const [requiresPasscode, setRequiresPasscode] = useState(false);
+  const [passcode, setPasscode] = useState('');
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       setLoading(true);
       setError(null);
+      setRequiresPasscode(false);
       try {
         const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || '';
         const res = await fetch(`${apiBase}/api/public/briefs/${encodeURIComponent(token)}`);
@@ -102,11 +108,18 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
           if (res.status === 404) {
             throw new Error('This research brief link is invalid, expired, or has been revoked.');
           }
+          if (res.status === 429) {
+            throw new Error('Too many requests. Please wait a moment and try again.');
+          }
           throw new Error('Failed to load shared research brief.');
         }
         const data: PublicBriefResponse = await res.json();
         if (!cancelled) {
-          setBrief(data);
+          if (data.requires_passcode) {
+            setRequiresPasscode(true);
+          } else {
+            setBrief(data);
+          }
         }
       } catch (err: any) {
         if (!cancelled) {
@@ -123,6 +136,35 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
       cancelled = true;
     };
   }, [token]);
+
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passcode.trim()) return;
+    setUnlocking(true);
+    setUnlockError(null);
+    try {
+      const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || '';
+      const res = await fetch(`${apiBase}/api/public/briefs/${encodeURIComponent(token)}/unlock`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: passcode.trim() }),
+      });
+      if (!res.ok) {
+        if (res.status === 403) throw new Error('Incorrect passcode.');
+        if (res.status === 429) throw new Error('Too many attempts. Please wait a minute.');
+        if (res.status === 404) throw new Error('This research brief has expired or been revoked.');
+        throw new Error('Failed to unlock research brief.');
+      }
+      const data: PublicBriefResponse = await res.json();
+      setBrief(data);
+      setRequiresPasscode(false);
+      setPasscode('');
+    } catch (err: any) {
+      setUnlockError(err?.message || 'Unable to unlock.');
+    } finally {
+      setUnlocking(false);
+    }
+  };
 
   const mermaidChart = useMemo(() => {
     const graph = brief?.payload?.graph;
@@ -154,6 +196,56 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
       <div className="container" style={{ padding: '80px 20px', maxWidth: '880px', margin: '0 auto', textAlign: 'center' }}>
         <div className="ambient-glow" />
         <p style={{ color: 'var(--text-secondary)', fontSize: '15px' }}>Loading shared research brief...</p>
+      </div>
+    );
+  }
+
+  if (requiresPasscode) {
+    return (
+      <div className="container" style={{ padding: '80px 20px', maxWidth: '460px', margin: '0 auto', textAlign: 'center' }}>
+        <div className="ambient-glow" />
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '28px' }}>
+          <h2 style={{ marginBottom: '8px', color: 'var(--text-primary)', fontSize: '20px' }}>🔒 Protected Research Brief</h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: '18px', fontSize: '13px' }}>
+            Enter the access passcode to view this shared research brief.
+          </p>
+          <form onSubmit={handleUnlock} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <input
+              type="password"
+              value={passcode}
+              onChange={(e) => setPasscode(e.target.value)}
+              placeholder="Enter passcode..."
+              autoFocus
+              style={{
+                padding: '10px 12px',
+                borderRadius: '8px',
+                border: '1px solid var(--border-color)',
+                background: 'var(--bg-primary)',
+                color: 'var(--text-primary)',
+                fontSize: '14px',
+              }}
+            />
+            {unlockError && (
+              <p style={{ color: '#f43f5e', fontSize: '12px', margin: 0 }}>{unlockError}</p>
+            )}
+            <button
+              type="submit"
+              disabled={unlocking || !passcode.trim()}
+              style={{
+                padding: '10px 16px',
+                borderRadius: '8px',
+                border: 'none',
+                background: 'var(--accent-indigo)',
+                color: '#ffffff',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {unlocking ? 'Unlocking...' : 'Unlock Brief'}
+            </button>
+          </form>
+        </div>
       </div>
     );
   }
