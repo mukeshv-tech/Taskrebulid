@@ -1,14 +1,17 @@
 import React from 'react';
 import { SharedBriefView } from './SharedBriefView';
+import { NotFoundView } from './NotFoundView';
 
 export const App: React.FC = () => {
-  const briefMatch =
-    typeof window !== 'undefined'
-      ? window.location.pathname.match(/^\/brief\/([A-Za-z0-9_-]+)\/?$/)
-      : null;
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const briefMatch = pathname.match(/^\/brief\/([A-Za-z0-9_-]+)\/?$/);
 
   if (briefMatch && briefMatch[1]) {
     return <SharedBriefView token={briefMatch[1]} />;
+  }
+
+  if (pathname !== '/' && pathname !== '/index.html') {
+    return <NotFoundView />;
   }
 
   return (

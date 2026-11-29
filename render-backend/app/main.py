@@ -3,7 +3,8 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.routes import health, auth, tasks, resources, activity, ai, graph, resume, monitoring, search, debug, metrics, clusters, knowledge, briefs
 from app.routes.briefs import enforce_public_rate_limit
 from app.services.brief_service import get_public_brief
@@ -130,3 +131,25 @@ if STATIC_DIR.exists():
         except Exception:
             pass
         return FileResponse(index_file)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 404:
+        path = request.url.path or "/"
+        # Keep JSON 404 responses for API and missing static asset requests
+        if path.startswith("/api/") or path.startswith("/assets/"):
+            return JSONResponse({"detail": exc.detail}, status_code=404)
+
+        index_file = STATIC_DIR / "index.html"
+        if index_file.exists():
+            return HTMLResponse(
+                content=index_file.read_text(encoding="utf-8"),
+                status_code=404,
+                headers={"Cache-Control": "no-store"},
+            )
+        return HTMLResponse(
+            content="<h1>404 - Page Not Found</h1><p><a href='/'>Back to Home</a></p>",
+            status_code=404,
+        )
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)

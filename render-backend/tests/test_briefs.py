@@ -320,3 +320,13 @@ def test_passcode_protection_and_expired_token_rotation():
             assert ok.json()["payload"]["summary"] == "Reviewed OAuth2 PKCE flows."
     finally:
         app.dependency_overrides.clear()
+
+
+def test_custom_404_page_for_web_and_json_for_api():
+    page_res = client.get("/some/nonexistent/route")
+    assert page_res.status_code == 404
+    assert "text/html" in page_res.headers.get("content-type", "")
+
+    api_res = client.get("/api/nonexistent/endpoint")
+    assert api_res.status_code == 404
+    assert "application/json" in api_res.headers.get("content-type", "")
