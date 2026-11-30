@@ -35,14 +35,16 @@ const DIGITS: { id: string; path: Point[]; delayMs: number }[] = [
 ];
 
 const STARS: { x: number; y: number; r: number; delay: string; dur: string }[] = [
-  { x: 38, y: 22, r: 1.4, delay: '0s', dur: '3.6s' },
-  { x: 145, y: 12, r: 1.0, delay: '1.1s', dur: '4.2s' },
-  { x: 255, y: 152, r: 1.5, delay: '0.5s', dur: '3.8s' },
-  { x: 360, y: 18, r: 1.1, delay: '1.7s', dur: '4.5s' },
-  { x: 472, y: 145, r: 1.3, delay: '0.8s', dur: '3.4s' },
-  { x: 525, y: 30, r: 1.6, delay: '1.4s', dur: '4.0s' },
-  { x: 18, y: 138, r: 1.2, delay: '2.0s', dur: '3.9s' },
-  { x: 315, y: 160, r: 1.0, delay: '0.3s', dur: '4.4s' },
+  { x: 24, y: 18, r: 1.4, delay: '0s', dur: '3.6s' },
+  { x: 145, y: 8, r: 1.0, delay: '1.1s', dur: '4.2s' },
+  { x: 258, y: 158, r: 1.6, delay: '0.5s', dur: '3.8s' },
+  { x: 365, y: 14, r: 1.1, delay: '1.7s', dur: '4.5s' },
+  { x: 472, y: 150, r: 1.4, delay: '0.8s', dur: '3.4s' },
+  { x: 535, y: 26, r: 1.7, delay: '1.4s', dur: '4.0s' },
+  { x: 12, y: 144, r: 1.2, delay: '2.0s', dur: '3.9s' },
+  { x: 312, y: 168, r: 1.0, delay: '0.3s', dur: '4.4s' },
+  { x: 96, y: 156, r: 1.2, delay: '1.2s', dur: '3.7s' },
+  { x: 430, y: 12, r: 1.3, delay: '0.7s', dur: '4.1s' },
 ];
 
 const pathLengthApprox = (pts: Point[]): number => {
@@ -117,6 +119,7 @@ export const NotFoundView: React.FC = () => {
   const attemptedPath =
     typeof window !== 'undefined' ? window.location.pathname : '';
   const [drawnCount, setDrawnCount] = useState(0);
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     setDrawnCount(0);
@@ -128,6 +131,13 @@ export const NotFoundView: React.FC = () => {
     return () => timers.forEach((t) => clearTimeout(t));
   }, []);
 
+  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const { innerWidth, innerHeight } = window;
+    const nx = (e.clientX / (innerWidth || 1) - 0.5) * 14;
+    const ny = (e.clientY / (innerHeight || 1) - 0.5) * 10;
+    setParallax({ x: nx, y: ny });
+  };
+
   return (
     <>
       <style>{`
@@ -137,11 +147,19 @@ export const NotFoundView: React.FC = () => {
         }
         @keyframes tr-twinkle {
           0%, 100% { opacity: 0.2; transform: scale(0.85); }
-          50% { opacity: 0.85; transform: scale(1.25); }
+          50% { opacity: 0.9; transform: scale(1.3); }
         }
         @keyframes tr-aura-breathe {
-          0%, 100% { opacity: 0.75; transform: scale(1); }
-          50% { opacity: 1; transform: scale(1.06); }
+          0%, 100% { opacity: 0.72; transform: scale(1); }
+          50% { opacity: 1; transform: scale(1.07); }
+        }
+        @keyframes tr-orbit-spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes tr-fade-up {
+          from { opacity: 0; transform: translateY(14px); }
+          to { opacity: 1; transform: translateY(0px); }
         }
         .tr-404-btn-primary {
           transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
@@ -149,7 +167,7 @@ export const NotFoundView: React.FC = () => {
         .tr-404-btn-primary:hover {
           transform: translateY(-2px);
           filter: brightness(1.1);
-          box-shadow: 0 12px 28px rgba(99, 102, 241, 0.5);
+          box-shadow: 0 14px 32px rgba(99, 102, 241, 0.52);
         }
         .tr-404-btn-secondary {
           transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
@@ -157,7 +175,7 @@ export const NotFoundView: React.FC = () => {
         .tr-404-btn-secondary:hover {
           transform: translateY(-2px);
           border-color: rgba(56, 189, 248, 0.5);
-          background: rgba(56, 189, 248, 0.08);
+          background: rgba(56, 189, 248, 0.09);
           color: #f8fafc;
         }
       `}</style>
@@ -173,14 +191,17 @@ export const NotFoundView: React.FC = () => {
 
       <main
         className="container"
+        onMouseMove={handleMouseMove}
         style={{
           minHeight: 'calc(100vh - 120px)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '36px 20px 64px',
+          padding: '32px 20px 64px',
           textAlign: 'center',
+          position: 'relative',
+          overflow: 'hidden',
         }}
       >
         {/* Status Pill */}
@@ -192,14 +213,15 @@ export const NotFoundView: React.FC = () => {
             fontFamily: 'var(--font-mono)',
             fontSize: '11px',
             fontWeight: 600,
-            letterSpacing: '0.12em',
+            letterSpacing: '0.14em',
             color: '#a5f3fc',
             background: 'rgba(56, 189, 248, 0.08)',
-            border: '1px solid rgba(56, 189, 248, 0.22)',
+            border: '1px solid rgba(56, 189, 248, 0.24)',
             borderRadius: '999px',
-            padding: '5px 14px',
-            marginBottom: '24px',
+            padding: '5px 15px',
+            marginBottom: '26px',
             backdropFilter: 'blur(8px)',
+            animation: 'tr-fade-up 0.6s ease-out both',
           }}
         >
           <span
@@ -219,27 +241,29 @@ export const NotFoundView: React.FC = () => {
           style={{
             position: 'relative',
             width: 'min(100%, 660px)',
-            marginBottom: '34px',
+            marginBottom: '36px',
             userSelect: 'none',
             animation: 'tr-float-soft 6s ease-in-out infinite',
           }}
         >
-          {/* Multi-layer aurora aura */}
+          {/* Multi-layer aurora aura with subtle mouse parallax */}
           <div
             style={{
               position: 'absolute',
-              inset: '-24px -32px',
+              inset: '-32px -40px',
               background:
-                'radial-gradient(ellipse at 32% 50%, rgba(56, 189, 248, 0.22), transparent 55%), radial-gradient(ellipse at 68% 50%, rgba(168, 85, 247, 0.20), transparent 55%)',
-              filter: 'blur(26px)',
+                'radial-gradient(ellipse at 30% 48%, rgba(56, 189, 248, 0.24), transparent 54%), radial-gradient(ellipse at 70% 52%, rgba(168, 85, 247, 0.22), transparent 54%)',
+              filter: 'blur(28px)',
               pointerEvents: 'none',
-              animation: 'tr-aura-breathe 5s ease-in-out infinite',
+              transform: `translate3d(${parallax.x * 0.6}px, ${parallax.y * 0.6}px, 0)`,
+              transition: 'transform 0.25s ease-out',
+              animation: 'tr-aura-breathe 5.5s ease-in-out infinite',
               zIndex: 0,
             }}
           />
 
           <svg
-            viewBox={`-10 -10 ${GRID_SPAN * 3 + 72 + 20} ${GRID_SPAN + 20}`}
+            viewBox={`-16 -16 ${GRID_SPAN * 3 + 72 + 32} ${GRID_SPAN + 32}`}
             style={{
               position: 'relative',
               zIndex: 1,
@@ -247,24 +271,57 @@ export const NotFoundView: React.FC = () => {
               height: 'auto',
               overflow: 'visible',
               display: 'block',
+              transform: `translate3d(${parallax.x * -0.35}px, ${parallax.y * -0.35}px, 0)`,
+              transition: 'transform 0.25s ease-out',
             }}
             aria-label="404"
           >
             <defs>
               <linearGradient id="tr-404-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#a5f3fc" />
-                <stop offset="45%" stopColor="#38bdf8" />
-                <stop offset="78%" stopColor="#818cf8" />
-                <stop offset="100%" stopColor="#c084fc" />
+                <stop offset="0%" stopColor="#e0f2fe" />
+                <stop offset="32%" stopColor="#38bdf8" />
+                <stop offset="70%" stopColor="#818cf8" />
+                <stop offset="100%" stopColor="#e879f9" />
               </linearGradient>
               <filter id="tr-404-glow" x="-40%" y="-40%" width="180%" height="180%">
-                <feGaussianBlur stdDeviation="6" result="blur" />
+                <feGaussianBlur stdDeviation="6.5" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
                   <feMergeNode in="SourceGraphic" />
                 </feMerge>
               </filter>
             </defs>
+
+            {/* Delicate orbital constellation rings */}
+            <g
+              transform={`translate(${(GRID_SPAN * 3 + 72) / 2}, ${GRID_SPAN / 2})`}
+              opacity={0.22}
+            >
+              <ellipse
+                rx={245}
+                ry={96}
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth={0.9}
+                strokeDasharray="4 8"
+                style={{
+                  transformOrigin: '0px 0px',
+                  animation: 'tr-orbit-spin 65s linear infinite',
+                }}
+              />
+              <ellipse
+                rx={185}
+                ry={68}
+                fill="none"
+                stroke="#a855f7"
+                strokeWidth={0.8}
+                strokeDasharray="2 10"
+                style={{
+                  transformOrigin: '0px 0px',
+                  animation: 'tr-orbit-spin 48s linear infinite reverse',
+                }}
+              />
+            </g>
 
             {/* Delicate twinkling background stars */}
             {STARS.map((s, idx) => (
@@ -295,7 +352,7 @@ export const NotFoundView: React.FC = () => {
                     d={pathD}
                     fill="none"
                     stroke="#38bdf8"
-                    strokeWidth={28}
+                    strokeWidth={30}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     opacity={isActive ? 0.22 : 0}
@@ -314,7 +371,7 @@ export const NotFoundView: React.FC = () => {
                     strokeWidth={14}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    opacity={isActive ? 0.35 : 0}
+                    opacity={isActive ? 0.38 : 0}
                     strokeDasharray={len}
                     strokeDashoffset={isActive ? 0 : len}
                     style={{
@@ -327,7 +384,7 @@ export const NotFoundView: React.FC = () => {
                     d={pathD}
                     fill="none"
                     stroke="url(#tr-404-grad)"
-                    strokeWidth={8}
+                    strokeWidth={8.5}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     filter="url(#tr-404-glow)"
@@ -343,98 +400,108 @@ export const NotFoundView: React.FC = () => {
           </svg>
         </div>
 
-        {/* Copy & Actions Card */}
+        {/* Gradient-sheen Glass Card */}
         <div
           style={{
             maxWidth: '520px',
             width: '100%',
-            background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(10, 15, 32, 0.84) 100%)',
-            border: '1px solid rgba(148, 163, 184, 0.16)',
-            borderRadius: '24px',
-            padding: '30px 28px',
-            backdropFilter: 'blur(16px)',
-            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+            padding: '1px',
+            borderRadius: '25px',
+            background:
+              'linear-gradient(135deg, rgba(56, 189, 248, 0.28) 0%, rgba(148, 163, 184, 0.12) 45%, rgba(192, 132, 252, 0.25) 100%)',
+            boxShadow: '0 24px 64px rgba(0, 0, 0, 0.48)',
+            animation: 'tr-fade-up 0.75s ease-out 0.15s both',
           }}
         >
-          <h1
+          <div
             style={{
-              fontSize: 'clamp(26px, 4.5vw, 36px)',
-              fontWeight: 700,
-              lineHeight: 1.18,
-              marginBottom: '10px',
-              background: 'linear-gradient(135deg, #ffffff 0%, #bae6fd 55%, #c4b5fd 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
+              background:
+                'linear-gradient(180deg, rgba(13, 19, 38, 0.88) 0%, rgba(8, 12, 26, 0.94) 100%)',
+              borderRadius: '24px',
+              padding: '32px 28px',
+              backdropFilter: 'blur(18px)',
             }}
           >
-            This node isn&apos;t on the map.
-          </h1>
-
-          <p
-            style={{
-              fontSize: '14px',
-              color: 'var(--text-secondary)',
-              lineHeight: 1.65,
-              marginBottom: '18px',
-            }}
-          >
-            The page or shared research brief you&apos;re looking for doesn&apos;t exist, was moved, or has been revoked.
-          </p>
-
-          {attemptedPath && (
-            <div
+            <h1
               style={{
-                display: 'inline-block',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
-                color: '#7dd3fc',
-                background: 'rgba(56, 189, 248, 0.07)',
-                border: '1px solid rgba(56, 189, 248, 0.18)',
-                borderRadius: '10px',
-                padding: '6px 14px',
-                marginBottom: '24px',
-                wordBreak: 'break-all',
+                fontSize: 'clamp(26px, 4.5vw, 36px)',
+                fontWeight: 700,
+                lineHeight: 1.18,
+                marginBottom: '10px',
+                background: 'linear-gradient(135deg, #ffffff 0%, #bae6fd 52%, #e9d5ff 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
               }}
             >
-              {attemptedPath}
-            </div>
-          )}
+              This node isn&apos;t on the map.
+            </h1>
 
-          <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <a
-              href="/"
-              className="tr-404-btn-primary"
+            <p
               style={{
-                display: 'inline-block',
-                padding: '11px 24px',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
-                color: '#ffffff',
-                textDecoration: 'none',
-                fontSize: '13px',
-                fontWeight: 600,
-                boxShadow: '0 8px 24px rgba(99, 102, 241, 0.35)',
-              }}
-            >
-              Back to Home
-            </a>
-            <a
-              href="/docs"
-              className="tr-404-btn-secondary"
-              style={{
-                display: 'inline-block',
-                padding: '11px 24px',
-                borderRadius: '10px',
-                background: 'rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(148, 163, 184, 0.22)',
+                fontSize: '14px',
                 color: 'var(--text-secondary)',
-                textDecoration: 'none',
-                fontSize: '13px',
-                fontWeight: 600,
+                lineHeight: 1.65,
+                marginBottom: '18px',
               }}
             >
-              API Docs
-            </a>
+              The page or shared research brief you&apos;re looking for doesn&apos;t exist, was moved, or has been revoked.
+            </p>
+
+            {attemptedPath && (
+              <div
+                style={{
+                  display: 'inline-block',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '12px',
+                  color: '#7dd3fc',
+                  background: 'rgba(56, 189, 248, 0.07)',
+                  border: '1px solid rgba(56, 189, 248, 0.2)',
+                  borderRadius: '10px',
+                  padding: '6px 14px',
+                  marginBottom: '24px',
+                  wordBreak: 'break-all',
+                }}
+              >
+                {attemptedPath}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <a
+                href="/"
+                className="tr-404-btn-primary"
+                style={{
+                  display: 'inline-block',
+                  padding: '11px 24px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                  color: '#ffffff',
+                  textDecoration: 'none',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  boxShadow: '0 8px 24px rgba(99, 102, 241, 0.35)',
+                }}
+              >
+                Back to Home
+              </a>
+              <a
+                href="/docs"
+                className="tr-404-btn-secondary"
+                style={{
+                  display: 'inline-block',
+                  padding: '11px 24px',
+                  borderRadius: '10px',
+                  background: 'rgba(255, 255, 255, 0.03)',
+                  border: '1px solid rgba(148, 163, 184, 0.22)',
+                  color: 'var(--text-secondary)',
+                  textDecoration: 'none',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                }}
+              >
+                API Docs
+              </a>
+            </div>
           </div>
         </div>
       </main>
