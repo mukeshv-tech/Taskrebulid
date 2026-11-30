@@ -249,9 +249,6 @@ export const NotFoundView: React.FC = () => {
                     height={GRID_SPAN + 12}
                     rx={30}
                     fill="rgba(14, 19, 38, 0.78)"
-                    stroke={isActive ? 'rgba(56, 189, 248, 0.34)' : 'rgba(51, 65, 85, 0.35)'}
-                    strokeWidth={1.2}
-                    style={{ transition: 'stroke 0.45s ease' }}
                   />
 
                   {/* Subtle constellation grid hairlines */}
