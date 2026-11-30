@@ -30,8 +30,19 @@ const DIGIT_0: Point[] = [
 
 const DIGITS: { id: string; path: Point[]; delayMs: number }[] = [
   { id: 'd1', path: DIGIT_4, delayMs: 0 },
-  { id: 'd2', path: DIGIT_0, delayMs: 900 },
-  { id: 'd3', path: DIGIT_4, delayMs: 1950 },
+  { id: 'd2', path: DIGIT_0, delayMs: 850 },
+  { id: 'd3', path: DIGIT_4, delayMs: 1850 },
+];
+
+const STARS: { x: number; y: number; r: number; delay: string; dur: string }[] = [
+  { x: 38, y: 22, r: 1.4, delay: '0s', dur: '3.6s' },
+  { x: 145, y: 12, r: 1.0, delay: '1.1s', dur: '4.2s' },
+  { x: 255, y: 152, r: 1.5, delay: '0.5s', dur: '3.8s' },
+  { x: 360, y: 18, r: 1.1, delay: '1.7s', dur: '4.5s' },
+  { x: 472, y: 145, r: 1.3, delay: '0.8s', dur: '3.4s' },
+  { x: 525, y: 30, r: 1.6, delay: '1.4s', dur: '4.0s' },
+  { x: 18, y: 138, r: 1.2, delay: '2.0s', dur: '3.9s' },
+  { x: 315, y: 160, r: 1.0, delay: '0.3s', dur: '4.4s' },
 ];
 
 const pathLengthApprox = (pts: Point[]): number => {
@@ -73,7 +84,9 @@ const buildRoundedPath = (pts: Point[], radius = 22): string => {
     const loopPts = coords.slice(0, -1);
     const n = loopPts.length;
     const firstCorner = cornerSegment(loopPts[n - 1], loopPts[0], loopPts[1]);
-    const parts: string[] = [`M ${firstCorner.exit[0].toFixed(2)} ${firstCorner.exit[1].toFixed(2)}`];
+    const parts: string[] = [
+      `M ${firstCorner.exit[0].toFixed(2)} ${firstCorner.exit[1].toFixed(2)}`,
+    ];
     for (let i = 1; i <= n; i++) {
       const prev = loopPts[(i - 1) % n];
       const curr = loopPts[i % n];
@@ -120,22 +133,31 @@ export const NotFoundView: React.FC = () => {
       <style>{`
         @keyframes tr-float-soft {
           0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-6px); }
+          50% { transform: translateY(-7px); }
+        }
+        @keyframes tr-twinkle {
+          0%, 100% { opacity: 0.2; transform: scale(0.85); }
+          50% { opacity: 0.85; transform: scale(1.25); }
+        }
+        @keyframes tr-aura-breathe {
+          0%, 100% { opacity: 0.75; transform: scale(1); }
+          50% { opacity: 1; transform: scale(1.06); }
         }
         .tr-404-btn-primary {
-          transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+          transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
         }
         .tr-404-btn-primary:hover {
-          transform: translateY(-1px);
-          filter: brightness(1.08);
-          box-shadow: 0 10px 26px rgba(99, 102, 241, 0.45);
+          transform: translateY(-2px);
+          filter: brightness(1.1);
+          box-shadow: 0 12px 28px rgba(99, 102, 241, 0.5);
         }
         .tr-404-btn-secondary {
-          transition: transform 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+          transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
         }
         .tr-404-btn-secondary:hover {
-          transform: translateY(-1px);
-          border-color: rgba(56, 189, 248, 0.45);
+          transform: translateY(-2px);
+          border-color: rgba(56, 189, 248, 0.5);
+          background: rgba(56, 189, 248, 0.08);
           color: #f8fafc;
         }
       `}</style>
@@ -157,7 +179,7 @@ export const NotFoundView: React.FC = () => {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '40px 20px 64px',
+          padding: '36px 20px 64px',
           textAlign: 'center',
         }}
       >
@@ -170,13 +192,14 @@ export const NotFoundView: React.FC = () => {
             fontFamily: 'var(--font-mono)',
             fontSize: '11px',
             fontWeight: 600,
-            letterSpacing: '0.1em',
-            color: 'var(--accent-cyan)',
+            letterSpacing: '0.12em',
+            color: '#a5f3fc',
             background: 'rgba(56, 189, 248, 0.08)',
-            border: '1px solid rgba(56, 189, 248, 0.24)',
+            border: '1px solid rgba(56, 189, 248, 0.22)',
             borderRadius: '999px',
             padding: '5px 14px',
-            marginBottom: '26px',
+            marginBottom: '24px',
+            backdropFilter: 'blur(8px)',
           }}
         >
           <span
@@ -185,53 +208,79 @@ export const NotFoundView: React.FC = () => {
               height: '7px',
               borderRadius: '50%',
               background: '#38bdf8',
-              boxShadow: '0 0 8px #38bdf8',
+              boxShadow: '0 0 10px #38bdf8',
             }}
           />
           ROUTE NOT INDEXED · 404
         </div>
 
-        {/* Animated 404 Constellation / Node Pattern */}
+        {/* Floating Curved 404 Aurora Constellation */}
         <div
           style={{
             position: 'relative',
-            width: 'min(100%, 700px)',
-            marginBottom: '32px',
+            width: 'min(100%, 660px)',
+            marginBottom: '34px',
             userSelect: 'none',
             animation: 'tr-float-soft 6s ease-in-out infinite',
           }}
         >
-          {/* Ambient radial aura behind 404 */}
+          {/* Multi-layer aurora aura */}
           <div
             style={{
               position: 'absolute',
-              inset: '-18px -24px',
+              inset: '-24px -32px',
               background:
-                'radial-gradient(ellipse at 50% 50%, rgba(56, 189, 248, 0.22), rgba(99, 102, 241, 0.14) 48%, transparent 74%)',
-              filter: 'blur(18px)',
+                'radial-gradient(ellipse at 32% 50%, rgba(56, 189, 248, 0.22), transparent 55%), radial-gradient(ellipse at 68% 50%, rgba(168, 85, 247, 0.20), transparent 55%)',
+              filter: 'blur(26px)',
               pointerEvents: 'none',
+              animation: 'tr-aura-breathe 5s ease-in-out infinite',
               zIndex: 0,
             }}
           />
+
           <svg
-            viewBox={`-14 -14 ${GRID_SPAN * 3 + 72 + 28} ${GRID_SPAN + 28}`}
-            style={{ position: 'relative', zIndex: 1, width: '100%', height: 'auto', overflow: 'visible', display: 'block' }}
+            viewBox={`-10 -10 ${GRID_SPAN * 3 + 72 + 20} ${GRID_SPAN + 20}`}
+            style={{
+              position: 'relative',
+              zIndex: 1,
+              width: '100%',
+              height: 'auto',
+              overflow: 'visible',
+              display: 'block',
+            }}
             aria-label="404"
           >
             <defs>
               <linearGradient id="tr-404-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#67e8f9" />
-                <stop offset="50%" stopColor="#38bdf8" />
-                <stop offset="100%" stopColor="#a855f7" />
+                <stop offset="0%" stopColor="#a5f3fc" />
+                <stop offset="45%" stopColor="#38bdf8" />
+                <stop offset="78%" stopColor="#818cf8" />
+                <stop offset="100%" stopColor="#c084fc" />
               </linearGradient>
               <filter id="tr-404-glow" x="-40%" y="-40%" width="180%" height="180%">
-                <feGaussianBlur stdDeviation="7" result="blur" />
+                <feGaussianBlur stdDeviation="6" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
                   <feMergeNode in="SourceGraphic" />
                 </feMerge>
               </filter>
             </defs>
+
+            {/* Delicate twinkling background stars */}
+            {STARS.map((s, idx) => (
+              <circle
+                key={`star-${idx}`}
+                cx={s.x}
+                cy={s.y}
+                r={s.r}
+                fill="#bae6fd"
+                style={{
+                  transformOrigin: `${s.x}px ${s.y}px`,
+                  animation: `tr-twinkle ${s.dur} ease-in-out infinite`,
+                  animationDelay: s.delay,
+                }}
+              />
+            ))}
 
             {DIGITS.map((digit, dIdx) => {
               const offsetX = dIdx * (GRID_SPAN + 36);
@@ -241,50 +290,44 @@ export const NotFoundView: React.FC = () => {
 
               return (
                 <g key={digit.id} transform={`translate(${offsetX}, 0)`}>
-                  {/* Elevated Digit Tile Backdrop */}
-                  <rect
-                    x={-6}
-                    y={-6}
-                    width={GRID_SPAN + 12}
-                    height={GRID_SPAN + 12}
-                    rx={30}
-                    fill="rgba(14, 19, 38, 0.78)"
-                  />
-
-                  {/* Subtle constellation grid hairlines */}
-                  {Array.from({ length: GRID_SIZE }).map((_, idx) => {
-                    const pos = PAD + idx * CELL;
-                    const end = PAD + (GRID_SIZE - 1) * CELL;
-                    return (
-                      <g key={`grid-${idx}`} opacity={0.12}>
-                        <line x1={PAD} y1={pos} x2={end} y2={pos} stroke="#475569" strokeWidth={0.75} strokeDasharray="2 4" />
-                        <line x1={pos} y1={PAD} x2={pos} y2={end} stroke="#475569" strokeWidth={0.75} strokeDasharray="2 4" />
-                      </g>
-                    );
-                  })}
-
-                  {/* Soft Glow Trace */}
+                  {/* Wide Soft Ambient Bloom */}
                   <path
                     d={pathD}
                     fill="none"
                     stroke="#38bdf8"
-                    strokeWidth={22}
+                    strokeWidth={28}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    opacity={isActive ? 0.32 : 0}
+                    opacity={isActive ? 0.22 : 0}
                     strokeDasharray={len}
                     strokeDashoffset={isActive ? 0 : len}
                     style={{
-                      transition: `stroke-dashoffset 1.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease`,
+                      transition: `stroke-dashoffset 1.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease`,
                     }}
                   />
 
-                  {/* Crisp Foreground Trace */}
+                  {/* Mid Halo */}
+                  <path
+                    d={pathD}
+                    fill="none"
+                    stroke="#818cf8"
+                    strokeWidth={14}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity={isActive ? 0.35 : 0}
+                    strokeDasharray={len}
+                    strokeDashoffset={isActive ? 0 : len}
+                    style={{
+                      transition: `stroke-dashoffset 1.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease`,
+                    }}
+                  />
+
+                  {/* Crisp Luminous Core */}
                   <path
                     d={pathD}
                     fill="none"
                     stroke="url(#tr-404-grad)"
-                    strokeWidth={7.5}
+                    strokeWidth={8}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     filter="url(#tr-404-glow)"
@@ -303,23 +346,25 @@ export const NotFoundView: React.FC = () => {
         {/* Copy & Actions Card */}
         <div
           style={{
-            maxWidth: '540px',
+            maxWidth: '520px',
             width: '100%',
-            background: 'rgba(14, 19, 38, 0.72)',
-            border: '1px solid var(--border-color)',
+            background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(10, 15, 32, 0.84) 100%)',
+            border: '1px solid rgba(148, 163, 184, 0.16)',
             borderRadius: '24px',
-            padding: '28px 26px',
-            backdropFilter: 'blur(12px)',
-            boxShadow: '0 20px 48px rgba(0, 0, 0, 0.35)',
+            padding: '30px 28px',
+            backdropFilter: 'blur(16px)',
+            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
           }}
         >
           <h1
             style={{
-              fontSize: 'clamp(26px, 4.5vw, 38px)',
+              fontSize: 'clamp(26px, 4.5vw, 36px)',
               fontWeight: 700,
-              lineHeight: 1.15,
+              lineHeight: 1.18,
               marginBottom: '10px',
-              color: 'var(--text-primary)',
+              background: 'linear-gradient(135deg, #ffffff 0%, #bae6fd 55%, #c4b5fd 100%)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
             }}
           >
             This node isn&apos;t on the map.
@@ -329,7 +374,7 @@ export const NotFoundView: React.FC = () => {
             style={{
               fontSize: '14px',
               color: 'var(--text-secondary)',
-              lineHeight: 1.6,
+              lineHeight: 1.65,
               marginBottom: '18px',
             }}
           >
@@ -342,12 +387,12 @@ export const NotFoundView: React.FC = () => {
                 display: 'inline-block',
                 fontFamily: 'var(--font-mono)',
                 fontSize: '12px',
-                color: 'var(--accent-cyan)',
-                background: 'rgba(56, 189, 248, 0.08)',
-                border: '1px solid rgba(56, 189, 248, 0.25)',
-                borderRadius: '8px',
-                padding: '6px 12px',
-                marginBottom: '22px',
+                color: '#7dd3fc',
+                background: 'rgba(56, 189, 248, 0.07)',
+                border: '1px solid rgba(56, 189, 248, 0.18)',
+                borderRadius: '10px',
+                padding: '6px 14px',
+                marginBottom: '24px',
                 wordBreak: 'break-all',
               }}
             >
@@ -361,14 +406,14 @@ export const NotFoundView: React.FC = () => {
               className="tr-404-btn-primary"
               style={{
                 display: 'inline-block',
-                padding: '10px 22px',
-                borderRadius: '8px',
-                background: 'var(--accent-indigo)',
+                padding: '11px 24px',
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
                 color: '#ffffff',
                 textDecoration: 'none',
                 fontSize: '13px',
                 fontWeight: 600,
-                boxShadow: '0 6px 20px rgba(99, 102, 241, 0.35)',
+                boxShadow: '0 8px 24px rgba(99, 102, 241, 0.35)',
               }}
             >
               Back to Home
@@ -378,10 +423,10 @@ export const NotFoundView: React.FC = () => {
               className="tr-404-btn-secondary"
               style={{
                 display: 'inline-block',
-                padding: '10px 22px',
-                borderRadius: '8px',
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
+                padding: '11px 24px',
+                borderRadius: '10px',
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: '1px solid rgba(148, 163, 184, 0.22)',
                 color: 'var(--text-secondary)',
                 textDecoration: 'none',
                 fontSize: '13px',
