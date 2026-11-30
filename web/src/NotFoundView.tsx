@@ -118,10 +118,6 @@ export const NotFoundView: React.FC = () => {
   return (
     <>
       <style>{`
-        @keyframes tr-pulse-ring {
-          0% { transform: scale(0.85); opacity: 0.7; }
-          100% { transform: scale(2.2); opacity: 0; }
-        }
         @keyframes tr-float-soft {
           0%, 100% { transform: translateY(0px); }
           50% { transform: translateY(-6px); }
@@ -289,21 +285,6 @@ export const NotFoundView: React.FC = () => {
                       const nodeDelay = stepOrder !== undefined ? `${stepOrder * 110}ms` : '0ms';
                       return (
                         <g key={`${c}-${r}`}>
-                          {isLit && (
-                            <circle
-                              cx={cx}
-                              cy={cy}
-                              r={7}
-                              fill="none"
-                              stroke="#38bdf8"
-                              strokeWidth={1.4}
-                              style={{
-                                transformOrigin: `${cx}px ${cy}px`,
-                                animation: 'tr-pulse-ring 2.6s ease-out infinite',
-                                animationDelay: `${(c + r) * 0.14}s`,
-                              }}
-                            />
-                          )}
                           <circle
                             className="tr-404-dot-hover"
                             cx={cx}
