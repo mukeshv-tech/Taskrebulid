@@ -45,6 +45,8 @@ const STARS: { x: number; y: number; r: number; delay: string; dur: string }[] =
   { x: 312, y: 168, r: 1.0, delay: '0.3s', dur: '4.4s' },
   { x: 96, y: 156, r: 1.2, delay: '1.2s', dur: '3.7s' },
   { x: 430, y: 12, r: 1.3, delay: '0.7s', dur: '4.1s' },
+  { x: -18, y: 68, r: 1.1, delay: '0.9s', dur: '4.3s' },
+  { x: 572, y: 92, r: 1.3, delay: '1.6s', dur: '3.5s' },
 ];
 
 const pathLengthApprox = (pts: Point[]): number => {
@@ -120,6 +122,7 @@ export const NotFoundView: React.FC = () => {
     typeof window !== 'undefined' ? window.location.pathname : '';
   const [drawnCount, setDrawnCount] = useState(0);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const [spotlight, setSpotlight] = useState({ x: 50, y: 40 });
 
   useEffect(() => {
     setDrawnCount(0);
@@ -133,9 +136,16 @@ export const NotFoundView: React.FC = () => {
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const { innerWidth, innerHeight } = window;
-    const nx = (e.clientX / (innerWidth || 1) - 0.5) * 14;
-    const ny = (e.clientY / (innerHeight || 1) - 0.5) * 10;
-    setParallax({ x: nx, y: ny });
+    const w = innerWidth || 1;
+    const h = innerHeight || 1;
+    setParallax({
+      x: (e.clientX / w - 0.5) * 16,
+      y: (e.clientY / h - 0.5) * 12,
+    });
+    setSpotlight({
+      x: (e.clientX / w) * 100,
+      y: (e.clientY / h) * 100,
+    });
   };
 
   return (
@@ -147,11 +157,11 @@ export const NotFoundView: React.FC = () => {
         }
         @keyframes tr-twinkle {
           0%, 100% { opacity: 0.2; transform: scale(0.85); }
-          50% { opacity: 0.9; transform: scale(1.3); }
+          50% { opacity: 0.95; transform: scale(1.35); }
         }
         @keyframes tr-aura-breathe {
           0%, 100% { opacity: 0.72; transform: scale(1); }
-          50% { opacity: 1; transform: scale(1.07); }
+          50% { opacity: 1; transform: scale(1.08); }
         }
         @keyframes tr-orbit-spin {
           from { transform: rotate(0deg); }
@@ -161,21 +171,27 @@ export const NotFoundView: React.FC = () => {
           from { opacity: 0; transform: translateY(14px); }
           to { opacity: 1; transform: translateY(0px); }
         }
+        @keyframes tr-shooting-star {
+          0% { transform: translate3d(-120px, -60px, 0) rotate(24deg); opacity: 0; }
+          8% { opacity: 0.9; }
+          26% { transform: translate3d(420px, 180px, 0) rotate(24deg); opacity: 0; }
+          100% { transform: translate3d(420px, 180px, 0) rotate(24deg); opacity: 0; }
+        }
         .tr-404-btn-primary {
           transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
         }
         .tr-404-btn-primary:hover {
           transform: translateY(-2px);
           filter: brightness(1.1);
-          box-shadow: 0 14px 32px rgba(99, 102, 241, 0.52);
+          box-shadow: 0 14px 34px rgba(99, 102, 241, 0.55);
         }
         .tr-404-btn-secondary {
           transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
         }
         .tr-404-btn-secondary:hover {
           transform: translateY(-2px);
-          border-color: rgba(56, 189, 248, 0.5);
-          background: rgba(56, 189, 248, 0.09);
+          border-color: rgba(56, 189, 248, 0.55);
+          background: rgba(56, 189, 248, 0.1);
           color: #f8fafc;
         }
       `}</style>
@@ -204,9 +220,52 @@ export const NotFoundView: React.FC = () => {
           overflow: 'hidden',
         }}
       >
+        {/* Interactive soft cursor spotlight */}
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: `radial-gradient(480px circle at ${spotlight.x}% ${spotlight.y}%, rgba(56, 189, 248, 0.08), transparent 65%)`,
+            pointerEvents: 'none',
+            zIndex: 0,
+          }}
+        />
+
+        {/* Occasional delicate shooting stars */}
+        <div
+          style={{
+            position: 'absolute',
+            top: '14%',
+            left: '10%',
+            width: '130px',
+            height: '2px',
+            background: 'linear-gradient(90deg, transparent, rgba(186, 230, 253, 0.9), #ffffff)',
+            borderRadius: '999px',
+            filter: 'drop-shadow(0 0 6px #38bdf8)',
+            pointerEvents: 'none',
+            animation: 'tr-shooting-star 7s ease-in-out infinite',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            top: '28%',
+            left: '48%',
+            width: '95px',
+            height: '1.5px',
+            background: 'linear-gradient(90deg, transparent, rgba(216, 180, 254, 0.85), #ffffff)',
+            borderRadius: '999px',
+            filter: 'drop-shadow(0 0 6px #a855f7)',
+            pointerEvents: 'none',
+            animation: 'tr-shooting-star 9.5s ease-in-out 3.2s infinite',
+          }}
+        />
+
         {/* Status Pill */}
         <div
           style={{
+            position: 'relative',
+            zIndex: 1,
             display: 'inline-flex',
             alignItems: 'center',
             gap: '8px',
@@ -216,7 +275,7 @@ export const NotFoundView: React.FC = () => {
             letterSpacing: '0.14em',
             color: '#a5f3fc',
             background: 'rgba(56, 189, 248, 0.08)',
-            border: '1px solid rgba(56, 189, 248, 0.24)',
+            border: '1px solid rgba(56, 189, 248, 0.25)',
             borderRadius: '999px',
             padding: '5px 15px',
             marginBottom: '26px',
@@ -240,6 +299,7 @@ export const NotFoundView: React.FC = () => {
         <div
           style={{
             position: 'relative',
+            zIndex: 1,
             width: 'min(100%, 660px)',
             marginBottom: '36px',
             userSelect: 'none',
@@ -250,12 +310,12 @@ export const NotFoundView: React.FC = () => {
           <div
             style={{
               position: 'absolute',
-              inset: '-32px -40px',
+              inset: '-36px -44px',
               background:
-                'radial-gradient(ellipse at 30% 48%, rgba(56, 189, 248, 0.24), transparent 54%), radial-gradient(ellipse at 70% 52%, rgba(168, 85, 247, 0.22), transparent 54%)',
-              filter: 'blur(28px)',
+                'radial-gradient(ellipse at 28% 48%, rgba(56, 189, 248, 0.26), transparent 54%), radial-gradient(ellipse at 72% 52%, rgba(168, 85, 247, 0.24), transparent 54%)',
+              filter: 'blur(30px)',
               pointerEvents: 'none',
-              transform: `translate3d(${parallax.x * 0.6}px, ${parallax.y * 0.6}px, 0)`,
+              transform: `translate3d(${parallax.x * 0.65}px, ${parallax.y * 0.65}px, 0)`,
               transition: 'transform 0.25s ease-out',
               animation: 'tr-aura-breathe 5.5s ease-in-out infinite',
               zIndex: 0,
@@ -292,35 +352,39 @@ export const NotFoundView: React.FC = () => {
               </filter>
             </defs>
 
-            {/* Delicate orbital constellation rings */}
+            {/* Tilted 3D astrolabe orbital rings */}
             <g
               transform={`translate(${(GRID_SPAN * 3 + 72) / 2}, ${GRID_SPAN / 2})`}
-              opacity={0.22}
+              opacity={0.26}
             >
-              <ellipse
-                rx={245}
-                ry={96}
-                fill="none"
-                stroke="#38bdf8"
-                strokeWidth={0.9}
-                strokeDasharray="4 8"
-                style={{
-                  transformOrigin: '0px 0px',
-                  animation: 'tr-orbit-spin 65s linear infinite',
-                }}
-              />
-              <ellipse
-                rx={185}
-                ry={68}
-                fill="none"
-                stroke="#a855f7"
-                strokeWidth={0.8}
-                strokeDasharray="2 10"
-                style={{
-                  transformOrigin: '0px 0px',
-                  animation: 'tr-orbit-spin 48s linear infinite reverse',
-                }}
-              />
+              <g transform="rotate(-14)">
+                <ellipse
+                  rx={255}
+                  ry={98}
+                  fill="none"
+                  stroke="#38bdf8"
+                  strokeWidth={0.9}
+                  strokeDasharray="4 8"
+                  style={{
+                    transformOrigin: '0px 0px',
+                    animation: 'tr-orbit-spin 65s linear infinite',
+                  }}
+                />
+              </g>
+              <g transform="rotate(14)">
+                <ellipse
+                  rx={205}
+                  ry={72}
+                  fill="none"
+                  stroke="#a855f7"
+                  strokeWidth={0.85}
+                  strokeDasharray="2 10"
+                  style={{
+                    transformOrigin: '0px 0px',
+                    animation: 'tr-orbit-spin 48s linear infinite reverse',
+                  }}
+                />
+              </g>
             </g>
 
             {/* Delicate twinkling background stars */}
@@ -394,6 +458,17 @@ export const NotFoundView: React.FC = () => {
                       transition: `stroke-dashoffset 1.25s cubic-bezier(0.22, 1, 0.36, 1)`,
                     }}
                   />
+
+                  {/* Traveling luminous comet spark gliding along the curved digit */}
+                  {isActive && (
+                    <circle r={4.2} fill="#ffffff" filter="url(#tr-404-glow)" opacity={0.9}>
+                      <animateMotion
+                        dur={`${4.5 + dIdx * 0.7}s`}
+                        repeatCount="indefinite"
+                        path={pathD}
+                      />
+                    </circle>
+                  )}
                 </g>
               );
             })}
@@ -403,12 +478,14 @@ export const NotFoundView: React.FC = () => {
         {/* Gradient-sheen Glass Card */}
         <div
           style={{
+            position: 'relative',
+            zIndex: 1,
             maxWidth: '520px',
             width: '100%',
             padding: '1px',
             borderRadius: '25px',
             background:
-              'linear-gradient(135deg, rgba(56, 189, 248, 0.28) 0%, rgba(148, 163, 184, 0.12) 45%, rgba(192, 132, 252, 0.25) 100%)',
+              'linear-gradient(135deg, rgba(56, 189, 248, 0.32) 0%, rgba(148, 163, 184, 0.12) 45%, rgba(192, 132, 252, 0.28) 100%)',
             boxShadow: '0 24px 64px rgba(0, 0, 0, 0.48)',
             animation: 'tr-fade-up 0.75s ease-out 0.15s both',
           }}
