@@ -122,11 +122,6 @@ export const NotFoundView: React.FC = () => {
           0%, 100% { transform: translateY(0px); }
           50% { transform: translateY(-6px); }
         }
-        .tr-404-dot-hover:hover {
-          r: 6;
-          fill: #a5f3fc;
-          opacity: 1;
-        }
         .tr-404-btn-primary {
           transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
         }
@@ -243,11 +238,6 @@ export const NotFoundView: React.FC = () => {
               const isActive = drawnCount >= dIdx + 1;
               const len = pathLengthApprox(digit.path);
               const pathD = buildRoundedPath(digit.path, 22);
-              const litOrder = new Map<string, number>();
-              digit.path.forEach(([c, r], stepIdx) => {
-                const key = `${c},${r}`;
-                if (!litOrder.has(key)) litOrder.set(key, stepIdx);
-              });
 
               return (
                 <g key={digit.id} transform={`translate(${offsetX}, 0)`}>
@@ -275,34 +265,6 @@ export const NotFoundView: React.FC = () => {
                       </g>
                     );
                   })}
-
-                  {/* 5x5 Node Grid */}
-                  {Array.from({ length: GRID_SIZE }).map((_, r) =>
-                    Array.from({ length: GRID_SIZE }).map((__, c) => {
-                      const [cx, cy] = toXY([c, r]);
-                      const stepOrder = litOrder.get(`${c},${r}`);
-                      const isLit = isActive && stepOrder !== undefined;
-                      const nodeDelay = stepOrder !== undefined ? `${stepOrder * 110}ms` : '0ms';
-                      return (
-                        <g key={`${c}-${r}`}>
-                          <circle
-                            className="tr-404-dot-hover"
-                            cx={cx}
-                            cy={cy}
-                            r={isLit ? 6 : 3}
-                            fill={isLit ? '#e0f2fe' : '#334155'}
-                            stroke={isLit ? '#38bdf8' : 'none'}
-                            strokeWidth={isLit ? 2 : 0}
-                            opacity={isLit ? 1 : 0.48}
-                            style={{
-                              transition: 'all 0.4s ease',
-                              transitionDelay: isLit ? nodeDelay : '0ms',
-                            }}
-                          />
-                        </g>
-                      );
-                    })
-                  )}
 
                   {/* Soft Glow Trace */}
                   <path
