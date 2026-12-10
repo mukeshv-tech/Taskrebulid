@@ -90,6 +90,19 @@ export const deleteTaskAIAnalysis = (taskId: string) => fetchApi(`/api/tasks/${t
 export const getTaskGraph = (taskId: string) => fetchApi(`/api/tasks/${taskId}/graph`);
 export const getGlobalGraph = () => fetchApi('/api/graph/global');
 export const analyzeTaskGraph = (taskId: string) => fetchApi(`/api/tasks/${taskId}/graph/analyze`, { method: 'POST' });
+export const createGraphNode = (
+  taskId: string,
+  payload: { label: string; node_type?: string; description?: string | null }
+) => fetchApi(`/api/tasks/${taskId}/graph/nodes`, { method: 'POST', body: JSON.stringify(payload) });
+export const updateGraphNode = (
+  taskId: string,
+  nodeId: string,
+  payload: { label?: string; node_type?: string; description?: string | null }
+) => fetchApi(`/api/tasks/${taskId}/graph/nodes/${nodeId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+export const createGraphEdge = (
+  taskId: string,
+  payload: { source_node_id: string; target_node_id: string; relationship_type?: string }
+) => fetchApi(`/api/tasks/${taskId}/graph/edges`, { method: 'POST', body: JSON.stringify(payload) });
 export const deleteGraphNode = (taskId: string, nodeId: string) => fetchApi(`/api/tasks/${taskId}/graph/nodes/${nodeId}`, { method: 'DELETE' });
 export const deleteGraphEdge = (taskId: string, edgeId: string) => fetchApi(`/api/tasks/${taskId}/graph/edges/${edgeId}`, { method: 'DELETE' });
 export const rejectGraphEdge = (taskId: string, edgeId: string) => fetchApi(`/api/tasks/${taskId}/graph/edges/${edgeId}/reject`, { method: 'POST' });

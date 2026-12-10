@@ -1,8 +1,37 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from app.auth import get_current_user
-from app.services.graph_service import get_task_graph, get_global_graph, delete_node, delete_edge, reject_edge
+from app.services.graph_service import (
+    get_task_graph,
+    get_global_graph,
+    delete_node,
+    delete_edge,
+    reject_edge,
+    create_node,
+    update_node,
+    create_edge,
+)
 
 router = APIRouter()
+
+
+class CreateNodeRequest(BaseModel):
+    label: str
+    node_type: str = "concept"
+    description: Optional[str] = None
+
+
+class UpdateNodeRequest(BaseModel):
+    label: Optional[str] = None
+    node_type: Optional[str] = None
+    description: Optional[str] = None
+
+
+class CreateEdgeRequest(BaseModel):
+    source_node_id: str
+    target_node_id: str
+    relationship_type: str = "related_to"
 
 @router.get("/api/graph/global")
 def get_user_global_graph(user = Depends(get_current_user)):
@@ -19,6 +48,58 @@ def get_graph(task_id: str, user = Depends(get_current_user)):
         raise HTTPException(status_code=403, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch graph: {str(e)}")
+
+
+@router.post("/api/tasks/{task_id}/graph/nodes")
+def add_node(task_id: str, body: CreateNodeRequest, user = Depends(get_current_user)):
+    try:
+        node = create_node(
+            task_id=task_id,
+            user_id=user.id,
+            label=body.label,
+            node_type=body.node_type,
+            description=body.description,
+        )
+        return {"status": "success", "node": node}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create node: {str(e)}")
+
+
+@router.patch("/api/tasks/{task_id}/graph/nodes/{node_id}")
+def edit_node(task_id: str, node_id: str, body: UpdateNodeRequest, user = Depends(get_current_user)):
+    try:
+        node = update_node(
+            task_id=task_id,
+            node_id=node_id,
+            user_id=user.id,
+            label=body.label,
+            node_type=body.node_type,
+            description=body.description,
+        )
+        return {"status": "success", "node": node}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to update node: {str(e)}")
+
+
+@router.post("/api/tasks/{task_id}/graph/edges")
+def add_edge(task_id: str, body: CreateEdgeRequest, user = Depends(get_current_user)):
+    try:
+        edge = create_edge(
+            task_id=task_id,
+            user_id=user.id,
+            source_node_id=body.source_node_id,
+            target_node_id=body.target_node_id,
+            relationship_type=body.relationship_type,
+        )
+        return {"status": "success", "edge": edge}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create edge: {str(e)}")
 
 @router.delete("/api/tasks/{task_id}/graph/nodes/{node_id}")
 def remove_node(task_id: str, node_id: str, user = Depends(get_current_user)):

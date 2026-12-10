@@ -149,6 +149,185 @@ def reject_edge(task_id: str, edge_id: str, user_id: str):
     supabase.table("task_edges").update({"is_rejected": True}).eq("id", edge_id).eq("task_id", task_id).eq("user_id", user_id).execute()
 
 
+ALLOWED_NODE_TYPES = {"task", "resource", "activity", "concept"}
+
+
+def _assert_task_owner(supabase, task_id: str, user_id: str) -> None:
+    task = supabase.table("tasks").select("id").eq("id", task_id).eq("user_id", user_id).execute()
+    if not task.data:
+        raise ValueError("Task not found or not owned by user")
+
+
+def create_node(
+    task_id: str,
+    user_id: str,
+    label: str,
+    node_type: str = "concept",
+    description: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Create a manual node on a task graph, returning the existing canonical node if equivalent."""
+    clean_label = normalize_label(label)
+    if not clean_label:
+        raise ValueError("Node label cannot be empty")
+    if node_type not in ALLOWED_NODE_TYPES:
+        raise ValueError(f"Invalid node_type: {node_type}")
+
+    supabase = get_supabase()
+    _assert_task_owner(supabase, task_id, user_id)
+
+    existing_nodes = (
+        supabase.table("task_nodes")
+        .select("*")
+        .eq("task_id", task_id)
+        .eq("user_id", user_id)
+        .execute()
+        .data
+        or []
+    )
+    node_map = {normalize_label(n["label"]).lower(): n for n in existing_nodes if n.get("label")}
+    canonical_key = find_canonical_node_key(clean_label.lower(), list(node_map.keys()))
+    if canonical_key and canonical_key in node_map:
+        return node_map[canonical_key]
+
+    payload = {
+        "task_id": task_id,
+        "user_id": user_id,
+        "node_type": node_type,
+        "label": clean_label,
+        "description": description.strip() if description and description.strip() else None,
+        "is_ai_generated": False,
+        "confidence": 1.0,
+    }
+    res = supabase.table("task_nodes").insert(payload).execute()
+    if not res.data:
+        raise RuntimeError("Failed to create node")
+    return res.data[0]
+
+
+def update_node(
+    task_id: str,
+    node_id: str,
+    user_id: str,
+    label: Optional[str] = None,
+    node_type: Optional[str] = None,
+    description: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Update label, node_type, or description of an existing node."""
+    supabase = get_supabase()
+    _assert_task_owner(supabase, task_id, user_id)
+
+    update_payload: Dict[str, Any] = {}
+    if label is not None:
+        clean_label = normalize_label(label)
+        if not clean_label:
+            raise ValueError("Node label cannot be empty")
+        existing_nodes = (
+            supabase.table("task_nodes")
+            .select("id, label")
+            .eq("task_id", task_id)
+            .eq("user_id", user_id)
+            .execute()
+            .data
+            or []
+        )
+        other_map = {
+            normalize_label(n["label"]).lower(): n
+            for n in existing_nodes
+            if n.get("id") != node_id and n.get("label")
+        }
+        canonical_key = find_canonical_node_key(clean_label.lower(), list(other_map.keys()))
+        if canonical_key and canonical_key in other_map:
+            raise ValueError(f"A node with equivalent label already exists: {other_map[canonical_key]['label']}")
+        update_payload["label"] = clean_label
+    if node_type is not None:
+        if node_type not in ALLOWED_NODE_TYPES:
+            raise ValueError(f"Invalid node_type: {node_type}")
+        update_payload["node_type"] = node_type
+    if description is not None:
+        update_payload["description"] = description.strip() if description.strip() else None
+
+    if not update_payload:
+        raise ValueError("No fields provided to update")
+
+    res = (
+        supabase.table("task_nodes")
+        .update(update_payload)
+        .eq("id", node_id)
+        .eq("task_id", task_id)
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not res.data:
+        raise ValueError("Node not found")
+    return res.data[0]
+
+
+def create_edge(
+    task_id: str,
+    user_id: str,
+    source_node_id: str,
+    target_node_id: str,
+    relationship_type: str = "related_to",
+) -> Dict[str, Any]:
+    """Create a manual directed edge between two nodes in the same task."""
+    if source_node_id == target_node_id:
+        raise ValueError("Cannot connect a node to itself")
+
+    rel = normalize_label(relationship_type).lower().replace(" ", "_") or "related_to"
+
+    supabase = get_supabase()
+    _assert_task_owner(supabase, task_id, user_id)
+
+    nodes_res = (
+        supabase.table("task_nodes")
+        .select("id")
+        .eq("task_id", task_id)
+        .eq("user_id", user_id)
+        .in_("id", [source_node_id, target_node_id])
+        .execute()
+    )
+    found_ids = {n["id"] for n in (nodes_res.data or [])}
+    if source_node_id not in found_ids or target_node_id not in found_ids:
+        raise ValueError("Source or target node not found in task")
+
+    existing_res = (
+        supabase.table("task_edges")
+        .select("*")
+        .eq("task_id", task_id)
+        .eq("user_id", user_id)
+        .eq("source_node_id", source_node_id)
+        .eq("target_node_id", target_node_id)
+        .eq("relationship_type", rel)
+        .execute()
+    )
+    if existing_res.data:
+        existing = existing_res.data[0]
+        if existing.get("is_rejected"):
+            res = (
+                supabase.table("task_edges")
+                .update({"is_rejected": False, "confidence": 1.0, "is_ai_generated": False})
+                .eq("id", existing["id"])
+                .execute()
+            )
+            return res.data[0] if res.data else existing
+        return existing
+
+    payload = {
+        "task_id": task_id,
+        "user_id": user_id,
+        "source_node_id": source_node_id,
+        "target_node_id": target_node_id,
+        "relationship_type": rel,
+        "is_ai_generated": False,
+        "confidence": 1.0,
+        "evidence": [],
+    }
+    res = supabase.table("task_edges").insert(payload).execute()
+    if not res.data:
+        raise RuntimeError("Failed to create edge")
+    return res.data[0]
+
+
 def save_ai_graph(task_id: str, user_id: str, nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]):
     """
     Overhauled graph persistence with:
