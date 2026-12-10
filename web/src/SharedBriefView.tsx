@@ -97,6 +97,7 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
   const [copiedMd, setCopiedMd] = useState(false);
   const [requiresPasscode, setRequiresPasscode] = useState(false);
   const [passcode, setPasscode] = useState('');
+  const [showPasscode, setShowPasscode] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [unlocking, setUnlocking] = useState(false);
 
@@ -207,51 +208,155 @@ export const SharedBriefView: React.FC<SharedBriefViewProps> = ({ token }) => {
 
   if (requiresPasscode) {
     return (
-      <div className="container" style={{ padding: '80px 20px', maxWidth: '460px', margin: '0 auto', textAlign: 'center' }}>
+      <>
         <div className="ambient-glow" />
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '28px' }}>
-          <h2 style={{ marginBottom: '8px', color: 'var(--text-primary)', fontSize: '20px' }}>🔒 Protected Research Brief</h2>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '18px', fontSize: '13px' }}>
-            Enter the access passcode to view this shared research brief.
-          </p>
-          <form onSubmit={handleUnlock} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <input
-              type="password"
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              placeholder="Enter passcode..."
-              autoFocus
+        <header className="navbar">
+          <div className="container nav-content">
+            <a href="/" className="logo" style={{ textDecoration: 'none', color: 'inherit' }}>
+              TaskRebuild
+            </a>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Protected Research Brief
+            </span>
+          </div>
+        </header>
+
+        <main
+          className="container"
+          style={{
+            minHeight: 'calc(100vh - 140px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '40px 20px',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '16px',
+              padding: '32px 28px',
+              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
+              textAlign: 'center',
+            }}
+          >
+            <div
               style={{
-                padding: '10px 12px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-primary)',
-                color: 'var(--text-primary)',
-                fontSize: '14px',
+                width: '48px',
+                height: '48px',
+                margin: '0 auto 16px',
+                borderRadius: '12px',
+                background: 'rgba(99, 102, 241, 0.14)',
+                border: '1px solid rgba(99, 102, 241, 0.35)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '22px',
               }}
-            />
-            {unlockError && (
-              <p style={{ color: '#f43f5e', fontSize: '12px', margin: 0 }}>{unlockError}</p>
-            )}
-            <button
-              type="submit"
-              disabled={unlocking || !passcode.trim()}
-              style={{
-                padding: '10px 16px',
-                borderRadius: '8px',
-                border: 'none',
-                background: 'var(--accent-indigo)',
-                color: '#ffffff',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              aria-hidden="true"
             >
-              {unlocking ? 'Unlocking...' : 'Unlock Brief'}
-            </button>
-          </form>
-        </div>
-      </div>
+              🔒
+            </div>
+
+            <h2 style={{ marginBottom: '8px', color: 'var(--text-primary)', fontSize: '20px', fontWeight: 700 }}>
+              Protected Research Brief
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', marginBottom: '22px', fontSize: '13px', lineHeight: 1.5 }}>
+              The author locked this brief with an access passcode. Enter it below to continue.
+            </p>
+
+            <form onSubmit={handleUnlock} style={{ display: 'flex', flexDirection: 'column', gap: '12px', textAlign: 'left' }}>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input
+                  type={showPasscode ? 'text' : 'password'}
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  placeholder="Enter access passcode..."
+                  aria-label="Access passcode"
+                  autoFocus
+                  style={{
+                    width: '100%',
+                    padding: '11px 56px 11px 14px',
+                    borderRadius: '10px',
+                    border: `1px solid ${unlockError ? 'rgba(244, 63, 94, 0.6)' : 'var(--border-color)'}`,
+                    background: 'var(--bg-primary)',
+                    color: 'var(--text-primary)',
+                    fontSize: '14px',
+                    outline: 'none',
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPasscode((prev) => !prev)}
+                  style={{
+                    position: 'absolute',
+                    right: '10px',
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--text-secondary)',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    padding: '4px 6px',
+                  }}
+                >
+                  {showPasscode ? 'Hide' : 'Show'}
+                </button>
+              </div>
+
+              {unlockError && (
+                <div
+                  role="alert"
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    background: 'rgba(244, 63, 94, 0.12)',
+                    border: '1px solid rgba(244, 63, 94, 0.35)',
+                    color: '#fda4af',
+                    fontSize: '12px',
+                  }}
+                >
+                  {unlockError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={unlocking || !passcode.trim()}
+                style={{
+                  width: '100%',
+                  padding: '11px 16px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: unlocking || !passcode.trim() ? 'rgba(99, 102, 241, 0.45)' : 'var(--accent-indigo)',
+                  color: '#ffffff',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  cursor: unlocking || !passcode.trim() ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {unlocking ? 'Unlocking...' : 'Unlock Brief'}
+              </button>
+            </form>
+          </div>
+
+          <a
+            href="/"
+            style={{
+              marginTop: '18px',
+              fontSize: '12px',
+              color: 'var(--text-muted)',
+              textDecoration: 'none',
+            }}
+          >
+            ← Back to TaskRebuild
+          </a>
+        </main>
+      </>
     );
   }
 
