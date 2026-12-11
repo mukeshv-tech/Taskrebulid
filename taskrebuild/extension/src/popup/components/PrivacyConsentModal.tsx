@@ -16,6 +16,7 @@ interface PrivacyConsentModalProps {
   onSave: (consent: PrivacyConsentState) => void;
   onClose?: () => void;
   onWithdrawAndSignOut?: () => void;
+  onDeleteAccount?: () => Promise<void>;
 }
 
 export const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
@@ -24,6 +25,7 @@ export const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
   onSave,
   onClose,
   onWithdrawAndSignOut,
+  onDeleteAccount,
 }) => {
   const [tabActivity, setTabActivity] = useState<boolean>(
     initialConsent?.tabActivity ?? true
@@ -31,6 +33,21 @@ export const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
   const [aiProcessing, setAiProcessing] = useState<boolean>(
     initialConsent?.aiProcessing ?? true
   );
+  const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
+  const [deleteError, setDeleteError] = useState<string>('');
+
+  const handleDeleteAccount = async () => {
+    if (!onDeleteAccount) return;
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      await onDeleteAccount();
+    } catch (err: any) {
+      setDeleteError(err?.message || 'Failed to delete account.');
+      setIsDeleting(false);
+    }
+  };
 
   const handleAccept = () => {
     onSave({
@@ -224,6 +241,7 @@ export const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
           {!isGate && onWithdrawAndSignOut && (
             <button
               onClick={onWithdrawAndSignOut}
+              disabled={isDeleting}
               style={{
                 width: '100%',
                 padding: '7px 12px',
@@ -238,6 +256,75 @@ export const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
             >
               Withdraw Consent &amp; Sign Out
             </button>
+          )}
+
+          {!isGate && onDeleteAccount && (
+            <div style={{ marginTop: '4px', paddingTop: '8px', borderTop: '1px solid var(--border-color)' }}>
+              {!confirmDelete ? (
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  style={{
+                    width: '100%',
+                    padding: '7px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(239, 68, 68, 0.5)',
+                    background: 'transparent',
+                    color: '#ef4444',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Delete Account &amp; All Data
+                </button>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <p style={{ margin: 0, fontSize: '10px', color: '#f87171', lineHeight: 1.4 }}>
+                    This permanently deletes your account, tasks, resources, graphs, and briefs. This cannot be undone.
+                  </p>
+                  {deleteError && (
+                    <p style={{ margin: 0, fontSize: '10px', color: '#f43f5e' }}>{deleteError}</p>
+                  )}
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                      onClick={handleDeleteAccount}
+                      disabled={isDeleting}
+                      style={{
+                        flex: 1,
+                        padding: '7px 10px',
+                        borderRadius: '6px',
+                        border: 'none',
+                        background: '#dc2626',
+                        color: '#ffffff',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: isDeleting ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {isDeleting ? 'Deleting...' : 'Confirm Permanent Deletion'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setConfirmDelete(false);
+                        setDeleteError('');
+                      }}
+                      disabled={isDeleting}
+                      style={{
+                        padding: '7px 10px',
+                        borderRadius: '6px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--bg-primary)',
+                        color: 'var(--text-secondary)',
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>

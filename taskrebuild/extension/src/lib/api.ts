@@ -106,6 +106,7 @@ export const createGraphEdge = (
 export const deleteGraphNode = (taskId: string, nodeId: string) => fetchApi(`/api/tasks/${taskId}/graph/nodes/${nodeId}`, { method: 'DELETE' });
 export const deleteGraphEdge = (taskId: string, edgeId: string) => fetchApi(`/api/tasks/${taskId}/graph/edges/${edgeId}`, { method: 'DELETE' });
 export const rejectGraphEdge = (taskId: string, edgeId: string) => fetchApi(`/api/tasks/${taskId}/graph/edges/${edgeId}/reject`, { method: 'POST' });
+export const deleteAccountData = () => fetchApi('/api/privacy/data', { method: 'DELETE' });
 
 export const getTaskResume = (taskId: string) => fetchApi(`/api/tasks/${taskId}/resume`);
 export const analyzeTaskResume = (taskId: string) => fetchApi(`/api/tasks/${taskId}/resume/analyze`, { method: 'POST' });

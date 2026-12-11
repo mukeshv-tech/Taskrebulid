@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { fetchApi, getTaskResources, createTaskResource, deleteTaskResource, getTaskActivity, analyzeTask, getTaskAIAnalyses, deleteTaskActivity, deleteTaskAIAnalysis, clearTaskActivity } from '../lib/api';
+import { fetchApi, getTaskResources, createTaskResource, deleteTaskResource, getTaskActivity, analyzeTask, getTaskAIAnalyses, deleteTaskActivity, deleteTaskAIAnalysis, clearTaskActivity, deleteAccountData } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import GraphTab from './components/GraphTab';
 import LearningPathTab from './components/LearningPathTab';
@@ -88,6 +88,21 @@ const App: React.FC = () => {
     setShowPrivacyModal(false);
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
       chrome.storage.local.remove([PRIVACY_CONSENT_STORAGE_KEY]);
+    }
+    handleSignOut();
+  };
+
+  const handleDeleteAccount = async () => {
+    await deleteAccountData();
+    setPrivacyConsent(null);
+    setShowPrivacyModal(false);
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.remove([
+        PRIVACY_CONSENT_STORAGE_KEY,
+        'app_lock_salt',
+        'app_lock_hash',
+        'app_lock_bio_id',
+      ]);
     }
     handleSignOut();
   };
@@ -1012,6 +1027,7 @@ const App: React.FC = () => {
           onSave={handleSavePrivacyConsent}
           onClose={() => setShowPrivacyModal(false)}
           onWithdrawAndSignOut={handleWithdrawConsent}
+          onDeleteAccount={handleDeleteAccount}
         />
       )}
     </div>

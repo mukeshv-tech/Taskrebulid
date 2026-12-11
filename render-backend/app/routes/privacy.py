@@ -126,4 +126,16 @@ def erase_user_data(user=Depends(get_current_user)):
             deleted_tables.append(table)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to erase {table}: {str(e)}")
-    return {"status": "success", "erased_tables": deleted_tables}
+
+    auth_deleted = False
+    try:
+        supabase.auth.admin.delete_user(user.id)
+        auth_deleted = True
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete auth account: {str(e)}")
+
+    return {
+        "status": "success",
+        "erased_tables": deleted_tables,
+        "auth_deleted": auth_deleted,
+    }
