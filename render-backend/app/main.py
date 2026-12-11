@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from app.routes import health, auth, tasks, resources, activity, ai, graph, resume, monitoring, search, debug, metrics, clusters, knowledge, briefs
+from app.routes import health, auth, tasks, resources, activity, ai, graph, resume, monitoring, search, debug, metrics, clusters, knowledge, briefs, privacy
 from app.routes.briefs import enforce_public_rate_limit
 from app.services.brief_service import get_public_brief
 from app.config import settings
@@ -88,6 +88,7 @@ app.include_router(search.router)
 app.include_router(knowledge.router)
 app.include_router(knowledge.task_router)
 app.include_router(briefs.router)
+app.include_router(privacy.router)
 
 # Static Frontend Assets & Primary Root Web Page
 STATIC_DIR = Path(__file__).resolve().parent / "static"
