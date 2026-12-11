@@ -12,6 +12,11 @@ import KnowledgeTab from './components/KnowledgeTab';
 import { AppLockScreen } from './components/AppLockScreen';
 import { AppLockSettingsModal } from './components/AppLockSettingsModal';
 import { ExportModal } from './components/ExportModal';
+import {
+  PrivacyConsentModal,
+  PrivacyConsentState,
+  PRIVACY_CONSENT_STORAGE_KEY,
+} from './components/PrivacyConsentModal';
 
 const App: React.FC = () => {
   const [session, setSession] = useState<any>(null);
@@ -44,11 +49,14 @@ const App: React.FC = () => {
   const [lockChecked, setLockChecked] = useState<boolean>(false);
   const [showLockSettings, setShowLockSettings] = useState<boolean>(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
+  const [privacyConsent, setPrivacyConsent] = useState<PrivacyConsentState | null>(null);
+  const [consentChecked, setConsentChecked] = useState<boolean>(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState<boolean>(false);
 
   useEffect(() => {
     // Force default to light mode unless explicitly set otherwise
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get(['app_theme'], (res) => {
+      chrome.storage.local.get(['app_theme', PRIVACY_CONSENT_STORAGE_KEY], (res) => {
         if (res.app_theme === 'dark') {
           setTheme('dark');
           document.documentElement.setAttribute('data-theme', 'dark');
@@ -56,11 +64,33 @@ const App: React.FC = () => {
           setTheme('light');
           document.documentElement.setAttribute('data-theme', 'light');
         }
+        if (res[PRIVACY_CONSENT_STORAGE_KEY]?.accepted) {
+          setPrivacyConsent(res[PRIVACY_CONSENT_STORAGE_KEY]);
+        }
+        setConsentChecked(true);
       });
     } else {
       document.documentElement.setAttribute('data-theme', 'light');
+      setConsentChecked(true);
     }
   }, []);
+
+  const handleSavePrivacyConsent = (consent: PrivacyConsentState) => {
+    setPrivacyConsent(consent);
+    setShowPrivacyModal(false);
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.set({ [PRIVACY_CONSENT_STORAGE_KEY]: consent });
+    }
+  };
+
+  const handleWithdrawConsent = () => {
+    setPrivacyConsent(null);
+    setShowPrivacyModal(false);
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.remove([PRIVACY_CONSENT_STORAGE_KEY]);
+    }
+    handleSignOut();
+  };
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -590,6 +620,21 @@ const App: React.FC = () => {
     );
   }
 
+  // Privacy & Data Consent Gate (DPDP / GDPR / US)
+  if (!consentChecked) {
+    return <div style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>Loading...</div>;
+  }
+
+  if (!privacyConsent?.accepted) {
+    return (
+      <PrivacyConsentModal
+        isGate
+        initialConsent={privacyConsent}
+        onSave={handleSavePrivacyConsent}
+      />
+    );
+  }
+
   if (selectedTask) {
     const isActive = activeTaskId === selectedTask.id;
     return (
@@ -842,6 +887,24 @@ const App: React.FC = () => {
             {theme === 'dark' ? '☀️' : '🌙'}
           </button>
           <button
+            onClick={() => setShowPrivacyModal(true)}
+            style={{
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '4px 8px',
+              fontSize: '11px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              color: 'var(--text-secondary)'
+            }}
+            title="Privacy &amp; Consent Settings (DPDP / GDPR / US)"
+          >
+            <span>🛡️</span>
+          </button>
+          <button
             onClick={() => setShowLockSettings(true)}
             style={{
               background: 'var(--bg-card)',
@@ -940,6 +1003,15 @@ const App: React.FC = () => {
           onClose={() => setShowLockSettings(false)}
           onSaveLock={handleSaveLock}
           onDisableLock={handleDisableLock}
+        />
+      )}
+
+      {showPrivacyModal && (
+        <PrivacyConsentModal
+          initialConsent={privacyConsent}
+          onSave={handleSavePrivacyConsent}
+          onClose={() => setShowPrivacyModal(false)}
+          onWithdrawAndSignOut={handleWithdrawConsent}
         />
       )}
     </div>
