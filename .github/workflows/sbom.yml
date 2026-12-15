@@ -1,0 +1,89 @@
+name: "Security - SBOM Generation"
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sbom-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-sbom:
+    name: Generate and validate SBOMs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Generate SPDX JSON SBOM
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          path: .
+          format: spdx-json
+          output-file: taskrebulid.spdx.json
+          artifact-name: taskrebulid-sbom-spdx
+          upload-artifact: true
+          upload-artifact-retention: 30
+          upload-release-assets: false
+          dependency-snapshot: false
+
+      - name: Generate CycloneDX JSON SBOM
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: taskrebulid.cdx.json
+          artifact-name: taskrebulid-sbom-cyclonedx
+          upload-artifact: true
+          upload-artifact-retention: 30
+          upload-release-assets: false
+          dependency-snapshot: false
+
+      - name: Validate generated SBOM files
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          checks = [
+              (Path("taskrebulid.spdx.json"), "packages"),
+              (Path("taskrebulid.cdx.json"), "components"),
+          ]
+
+          for path, collection_key in checks:
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"SBOM file missing or empty: {path}")
+
+              with path.open(encoding="utf-8") as handle:
+                  document = json.load(handle)
+
+              if not isinstance(document, dict):
+                  raise SystemExit(f"SBOM root must be a JSON object: {path}")
+
+              entries = document.get(collection_key)
+              if not isinstance(entries, list) or not entries:
+                  raise SystemExit(
+                      f"SBOM has no populated '{collection_key}' array: {path}"
+                  )
+
+              print(f"Validated {path}: {len(entries)} {collection_key}")
+
+          print("Both SBOM documents passed basic structural validation.")
+          PY
