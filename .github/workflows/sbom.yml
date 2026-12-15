@@ -60,10 +60,14 @@ jobs:
             sbom-web.cdx.json
 
       - name: Notify Security Repository (Trusted Builds Only)
-        if: github.event_name != 'pull_request' && secrets.SECURITY_REPO_DISPATCH_TOKEN != ''
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.SECURITY_REPO_DISPATCH_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "SECURITY_REPO_DISPATCH_TOKEN not configured; skipping cross-repo dispatch."
+            exit 0
+          fi
           gh api repos/mukeshv-tech/taskrebulid-security/dispatches \
             -f event_type=sbom-delivery \
             -f "client_payload[source_repo]=${{ github.repository }}" \
