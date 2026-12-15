@@ -1,0 +1,72 @@
+name: "Generate & Validate SBOM"
+
+on:
+  push:
+    branches: [ "main" ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  sbom:
+    name: Generate CycloneDX SBOMs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate Backend SBOM (Python)
+        uses: anchore/sbom-action@v0
+        with:
+          path: ./render-backend
+          format: cyclonedx-json
+          output-file: sbom-backend.cdx.json
+
+      - name: Generate Extension SBOM (Node)
+        uses: anchore/sbom-action@v0
+        with:
+          path: ./taskrebuild/extension
+          format: cyclonedx-json
+          output-file: sbom-extension.cdx.json
+
+      - name: Generate Web SBOM (Node)
+        uses: anchore/sbom-action@v0
+        with:
+          path: ./web
+          format: cyclonedx-json
+          output-file: sbom-web.cdx.json
+
+      - name: Validate SBOMs
+        run: |
+          python3 -c "
+          import json
+          for f in ['sbom-backend.cdx.json', 'sbom-extension.cdx.json', 'sbom-web.cdx.json']:
+              data = json.load(open(f))
+              assert data.get('bomFormat') == 'CycloneDX', f'{f} invalid bomFormat'
+              print(f, 'components:', len(data.get('components', [])))
+          "
+
+      - name: Upload SBOM Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: taskrebuild-sboms-${{ github.sha }}
+          retention-days: 90
+          path: |
+            sbom-backend.cdx.json
+            sbom-extension.cdx.json
+            sbom-web.cdx.json
+
+      - name: Notify Security Repository (Trusted Builds Only)
+        if: github.event_name != 'pull_request' && secrets.SECURITY_REPO_DISPATCH_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.SECURITY_REPO_DISPATCH_TOKEN }}
+        run: |
+          gh api repos/mukeshv-tech/taskrebulid-security/dispatches \
+            -f event_type=sbom-delivery \
+            -f "client_payload[source_repo]=${{ github.repository }}" \
+            -f "client_payload[commit_sha]=${{ github.sha }}" \
+            -f "client_payload[ref]=${{ github.ref }}" \
+            -f "client_payload[run_id]=${{ github.run_id }}"
