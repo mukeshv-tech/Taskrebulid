@@ -1,0 +1,49 @@
+policy_version: "1.0"
+project: "TaskRebuild"
+repository: "mukeshv-tech/Taskrebulid"
+
+scope:
+  scan_path: "."
+  scan_strategy: "recursive"
+  description: >
+    Scan the repository root so supported package manifests and lockfiles
+    across the extension, web companion, and backend are considered.
+  known_dependency_locations:
+    - "taskrebuild/extension/package-lock.json"
+    - "web/package-lock.json"
+    - "render-backend/requirements.txt"
+
+formats:
+  - id: "SPDX"
+    encoding: "JSON"
+    output: "taskrebulid.spdx.json"
+  - id: "CycloneDX"
+    encoding: "JSON"
+    output: "taskrebulid.cdx.json"
+
+triggers:
+  - "push to main"
+  - "pull request targeting main"
+  - "weekly scheduled scan"
+  - "manual workflow dispatch"
+
+storage:
+  provider: "GitHub Actions artifacts"
+  retention_days: 30
+  commit_generated_files_to_source: false
+  upload_to_github_releases: false
+
+validation:
+  require_non_empty_file: true
+  require_valid_json: true
+  require_populated_component_collection: true
+
+security:
+  workflow_permissions: "read-only"
+  persist_checkout_credentials: false
+  include_secrets_or_environment_values: false
+  dependency_vulnerability_alerts_owner: "Dependabot"
+  notes:
+    - "An SBOM is an inventory, not proof that components are vulnerability-free."
+    - "A repository SBOM is not a complete runtime or deployed-container inventory."
+    - "Review SBOM contents before publishing them with a release."
